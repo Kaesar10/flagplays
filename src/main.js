@@ -1,7 +1,7 @@
 // FlagPlays — arranque de la aplicación y cableado de la interfaz.
 import { createStore, seedWithPresets } from './state.js';
 import { createEditor } from './editor.js';
-import { createLibrary } from './library.js';
+import { createLibrary, revelarJugadaEnLibreta } from './library.js';
 import { createInspector } from './inspector.js';
 import { createPlayback } from './playback.js';
 import { icon } from './icons.js';
@@ -948,6 +948,7 @@ async function openSection(section) {
       await openCatalogEditor({
         store,
         onClose: () => setNavActive('plays'),
+        onAdded: (created) => revelarJugadaEnLibreta(created?.id),
         onEdit: (created) => {
           setNavActive('plays');
           scheduleRender({ library: true, field: true, inspector: true });

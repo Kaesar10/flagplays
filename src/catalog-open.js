@@ -20,7 +20,7 @@ export function isCatalogOpen() {
  * Abre el catálogo a pantalla completa.
  * @param {{store:any, onEdit?:Function, onWristband?:Function, onClose?:Function}} opts
  */
-export async function openCatalogEditor({ store, onEdit, onWristband, onClose } = {}) {
+export async function openCatalogEditor({ store, onEdit, onWristband, onClose, onAdded } = {}) {
   if (overlay) return;
   const mods = await loadMod();
   if (!mods || typeof mods.createCatalogEditor !== 'function') {
@@ -37,6 +37,7 @@ export async function openCatalogEditor({ store, onEdit, onWristband, onClose } 
   document.body.append(overlay);
 
   const close = () => {
+    document.removeEventListener('keydown', atajos, true);
     try {
       editor?.destroy?.();
     } catch (err) {
@@ -64,13 +65,28 @@ export async function openCatalogEditor({ store, onEdit, onWristband, onClose } 
     return created;
   };
 
+  const atajos = (evt) => {
+    if (!editor) return;
+    const activo = evt.target;
+    const escribiendo = activo && /^(input|textarea|select)$/i.test(activo.tagName || '');
+    if (escribiendo) return;
+    if ((evt.ctrlKey || evt.metaKey) && String(evt.key).toLowerCase() === 'a') {
+      evt.preventDefault();
+      editor.marcarTodas?.();
+    } else if (evt.key === 'Escape') {
+      editor.limpiarMarcas?.();
+    }
+  };
+  document.addEventListener('keydown', atajos, true);
+
   editor = mods.createCatalogEditor({
     root: overlay,
     store,
     onClose: close,
     onAdd: (item) => {
-      addToBook(item);
+      const created = addToBook(item);
       toast(`«${item.name}» añadida a tu libreta`, 'ok', 2000);
+      if (created) onAdded?.(created);
     },
     onEdit: (item) => {
       const created = addToBook(item);
@@ -81,10 +97,31 @@ export async function openCatalogEditor({ store, onEdit, onWristband, onClose } 
         onEdit?.(created);
       }
     },
+    onAddMany: (lista) => {
+      const creadas = [];
+      for (const item of lista) {
+        const creada = addToBook(item);
+        if (creada) creadas.push(creada);
+      }
+      if (creadas.length) onAdded?.(creadas[creadas.length - 1]);
+      return creadas.length;
+    },
+    onFolderMany: (lista, anchor) => {
+      const ids = [];
+      for (const item of lista) {
+        const creada = addToBook(item);
+        if (creada) ids.push(creada.id);
+      }
+      if (!ids.length) return;
+      import('./folder-picker.js').then(({ openFolderMenu }) =>
+        openFolderMenu({ store, playIds: ids, anchor })
+      );
+    },
     onFolder: (item, anchor) => {
       const created = addToBook(item);
       if (!created) return;
       toast(`«${item.name}» añadida a tu libreta`, 'ok', 1800);
+      onAdded?.(created);
       import('./folder-picker.js').then(({ openFolderMenu }) =>
         openFolderMenu({ store, playIds: [created.id], anchor })
       );

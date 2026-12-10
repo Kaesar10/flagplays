@@ -6,6 +6,17 @@ import { h, escapeHTML, popupMenu, confirmDialog, promptDialog, toast } from './
 import { openFolderMenu, crearCarpetaConJugadas, makeDropTarget, makeDraggablePlay } from './folder-picker.js';
 import { importarJugadasDeImagenes } from './trace-import.js';
 
+let revelarFn = null;
+
+/**
+ * Quita los filtros de la libreta y deja a la vista una jugada concreta.
+ * La usa el catálogo al añadir, porque si hay una carpeta o búsqueda activa
+ * la jugada nueva queda oculta y parece que no se ha añadido.
+ */
+export function revelarJugadaEnLibreta(id) {
+  revelarFn?.(id);
+}
+
 export function createLibrary({ root, store, actions }) {
   let query = '';
   let filter = 'all';
@@ -77,7 +88,7 @@ let folderBar = null; // barra de carpetas (se crea en buildShell)
     );
 
     root.append(head, searchWrap, chips, folderBar, list, foot);
-    els = { head, count: head.querySelector('.sb-count'), input, list, foot, total: foot.querySelector('.sb-total') };
+    els = { head, count: head.querySelector('.sb-count'), input, list, foot, total: foot.querySelector('.sb-total'), chips };
     shellBuilt = true;
   }
 
@@ -321,6 +332,21 @@ let folderBar = null; // barra de carpetas (se crea en buildShell)
     els.input?.focus();
     els.input?.select();
   }
+
+  revelarFn = (id) => {
+    query = '';
+    filter = 'all';
+    filterFolder = null;
+    if (els.input) els.input.value = '';
+    for (const c of (els.chips?.children || [])) c.classList.toggle('is-active', c.dataset.filter === 'all');
+    if (!shellBuilt) buildShell();
+    renderList();
+    if (!id) return;
+    requestAnimationFrame(() => {
+      const el = [...els.list?.querySelectorAll('.play-item') || []].find((n) => n.dataset.playId === id);
+      el?.scrollIntoView({ block: 'nearest' });
+    });
+  };
 
   return { render, focusSearch, renderList };
 }

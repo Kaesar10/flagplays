@@ -101,13 +101,15 @@ export function createCatalogEditor(options = {}) {
     throw new Error('createCatalogEditor: hace falta un contenedor «root» válido');
   }
   const store = options.store || null;
-  const { onClose, onAdd, onEdit, onWristband, onFolder } = options;
+  const { onClose, onAdd, onEdit, onWristband, onFolder, onAddMany, onFolderMany } = options;
 
   const items = allCatalogPlays();
   const facets = catalogFacets(items);
   const counts = catalogCounts(items);
   let filters = createEmptyFilters(facets);
   let filtered = filterCatalog(filters, items);
+  const marcadas = new Set(); // cid de las jugadas marcadas para el lote
+  const batchEl = h('div', { class: 'cat-batch', hidden: true });
   let selectedCid = null;
   let panel = 'results';
   let destroyed = false;
@@ -209,6 +211,7 @@ export function createCatalogEditor(options = {}) {
     const results = h(
       'main',
       { class: 'cat-results', id: 'cat-panel-results', 'aria-label': 'Jugadas del catálogo' },
+      batchEl,
       gridEl
     );
     shell.append(topbar, tabsEl, h('div', { class: 'cat-body' }, side, results, detailEl));
@@ -348,6 +351,89 @@ export function createCatalogEditor(options = {}) {
     );
   }
 
+  /** Jugadas marcadas, en el orden en que aparecen filtradas. */
+  function itemsMarcados() {
+    return filtered.filter((item) => marcadas.has(item.cid));
+  }
+
+  function toggleMarca(cid) {
+    if (marcadas.has(cid)) marcadas.delete(cid);
+    else marcadas.add(cid);
+    const card = gridEl.querySelector(`.cat-card[data-cid="${cid}"]`);
+    if (card) {
+      card.classList.toggle('is-marked', marcadas.has(cid));
+      card.setAttribute('aria-checked', marcadas.has(cid) ? 'true' : 'false');
+    }
+    renderBatch();
+  }
+
+  function marcarTodas() {
+    for (const item of filtered) marcadas.add(item.cid);
+    renderGrid();
+    renderBatch();
+  }
+
+  function limpiarMarcas() {
+    marcadas.clear();
+    renderGrid();
+    renderBatch();
+  }
+
+  /** Barra con lo que se puede hacer con las jugadas marcadas. */
+  function renderBatch() {
+    // fuera los cid que ya no existen (por ejemplo tras recargar la lista)
+    const validos = new Set(items.map((i) => i.cid));
+    for (const cid of [...marcadas]) if (!validos.has(cid)) marcadas.delete(cid);
+
+    batchEl.replaceChildren();
+    if (!marcadas.size) {
+      batchEl.hidden = true;
+      return;
+    }
+    batchEl.hidden = false;
+    batchEl.append(
+      h('span', { class: 'cat-batch-n', text: `${marcadas.size} marcada${marcadas.size === 1 ? '' : 's'}` }),
+      h('button', {
+        class: 'btn sm cat-batch-all',
+        type: 'button',
+        text: `Marcar las ${filtered.length}`,
+        onclick: marcarTodas,
+      }),
+      h('button', {
+        class: 'btn sm cat-batch-clear',
+        type: 'button',
+        text: 'Quitar marcas',
+        onclick: limpiarMarcas,
+      }),
+      h('span', { class: 'cat-batch-spacer' }),
+      h('button', {
+        class: 'btn sm cat-batch-folder',
+        type: 'button',
+        html: `${icon('s-folder', { size: 13 })}<span>A la carpeta</span>`,
+        onclick: (e) => {
+          const lista = itemsMarcados();
+          if (lista.length) onFolderMany?.(lista, e.currentTarget);
+        },
+      }),
+      h('button', {
+        class: 'btn primary sm cat-batch-add',
+        type: 'button',
+        html: `${icon('plus', { size: 13 })}<span>Añadir a la libreta</span>`,
+        onclick: () => {
+          const lista = itemsMarcados();
+          if (!lista.length) return;
+          const creadas = onAddMany?.(lista);
+          limpiarMarcas();
+          if (creadas) toast(`${
+            typeof creadas === 'number' ? creadas : lista.length
+          } jugada${(typeof creadas === 'number' ? creadas : lista.length) === 1 ? '' : 's'} añadida${
+            (typeof creadas === 'number' ? creadas : lista.length) === 1 ? '' : 's'
+          } a tu libreta`, 'ok', 2200);
+        },
+      })
+    );
+  }
+
   function renderGrid() {
     gridScrollTop = gridEl.scrollTop;
     if (!filtered.length) {
@@ -370,6 +456,7 @@ export function createCatalogEditor(options = {}) {
     }
     gridEl.replaceChildren(...filtered.map(buildCard));
     gridEl.scrollTop = gridScrollTop;
+    renderBatch();
   }
 
   function buildCard(item) {
@@ -386,16 +473,39 @@ export function createCatalogEditor(options = {}) {
     if ((summary.concept || []).length) {
       tags.append(h('span', { class: 'cat-tag cat-tag-soft', text: summary.concept[0] }));
     }
+    const marcada = marcadas.has(item.cid);
     const card = h(
       'button',
       {
-        class: `cat-card${selected ? ' is-active' : ''}`,
+        class: `cat-card${selected ? ' is-active' : ''}${marcada ? ' is-marked' : ''}`,
         type: 'button',
         'aria-pressed': selected ? 'true' : 'false',
+        'aria-checked': marcada ? 'true' : 'false',
         'aria-label': `${item.name}, ${summary.formation}, ${summary.kind} ${summary.depth}`,
         dataset: { cid: item.cid, name: item.name },
-        onclick: () => selectItem(item.cid),
+        onclick: (evt) => {
+          // Ctrl/Cmd + clic marca; el clic normal abre el detalle.
+          if (evt.ctrlKey || evt.metaKey) {
+            evt.preventDefault();
+            toggleMarca(item.cid);
+            return;
+          }
+          selectItem(item.cid);
+        },
       },
+      h('span', {
+        class: 'cat-check',
+        role: 'checkbox',
+        'aria-checked': marcada ? 'true' : 'false',
+        'aria-label': `Marcar ${item.name}`,
+        title: 'Marcar para añadir varias',
+        html: icon('check', { size: 12 }),
+        onclick: (evt) => {
+          evt.stopPropagation();
+          evt.preventDefault();
+          toggleMarca(item.cid);
+        },
+      }),
       h('span', { class: 'cat-thumb', html: playThumbSVG(item) }),
       h(
         'span',
@@ -594,7 +704,7 @@ export function createCatalogEditor(options = {}) {
     container.replaceChildren();
   }
 
-  return { render, destroy };
+  return { render, destroy, marcarTodas, limpiarMarcas, marcadas: () => [...marcadas] };
 }
 
 
