@@ -1,222 +1,266 @@
 // Textos legales de FlagPlays. Única fuente de verdad: de aquí se generan la
-// sección «Información legal» de la app, las páginas web (docs/) y el documento
-// de Drive. Ejecuta `node tools/build-legal-docs.mjs` tras editar algo.
+// sección «Información legal» de la app y las páginas web (docs/).
+// Ejecuta `node tools/build-legal-docs.mjs` tras editar algo.
 //
 // Estructura de cada documento:
 //   { id, title, summary, updated, blocks: [{ t: 'h'|'p'|'ul'|'note', text | items }] }
 
-export const LEGAL_UPDATED = '20 de noviembre de 2026';
+export const LEGAL_UPDATED = '10 de diciembre de 2026';
 
+/**
+ * Datos públicos del proyecto. No se indica ningún dato personal: FlagPlays se
+ * distribuye como aplicación gratuita y software libre, sin actividad
+ * comercial ni prestación de servicios remunerados.
+ */
 export const LEGAL_TITULAR = {
-  name: 'César E. Frías Ramos',
-  email: 'kaesar10@gmail.com',
-  web: 'https://kaesar10.github.io/flagplays/',
   app: 'FlagPlays',
+  web: 'https://kaesar10.github.io/flagplays/',
+  repo: 'https://github.com/Kaesar10/flagplays',
+  support: 'el canal de soporte de la ficha oficial de FlagPlays en Google Play',
 };
 
 export const LEGAL_DOCS = [
   {
     id: 'privacidad',
     title: 'Política de privacidad',
-    summary: 'Qué datos usa FlagPlays. Respuesta corta: ninguno sale de tu dispositivo.',
+    summary: 'Qué datos trata FlagPlays. En resumen: ninguno sale de tu dispositivo.',
     updated: LEGAL_UPDATED,
     blocks: [
       {
         t: 'note',
-        text: 'Resumen: FlagPlays no recopila, no transmite y no comparte ningún dato personal. Todo lo que dibujas se queda en tu dispositivo y la aplicación funciona sin conexión.',
+        text: 'Resumen: FlagPlays no recopila, no transmite y no comparte datos personales. Toda la información que creas se guarda únicamente en tu dispositivo.',
       },
-      { t: 'h', text: '1. Responsable' },
+      { t: 'h', text: '1. Responsable del tratamiento' },
       {
         t: 'p',
-        text: 'FlagPlays es una aplicación desarrollada por César E. Frías Ramos. Para cualquier cuestión relacionada con privacidad puedes escribir a kaesar10@gmail.com.',
+        text: 'FlagPlays es una aplicación gratuita y de código abierto para el diseño de jugadas de flag football. No existe actividad comercial, ni cuentas de usuario, ni prestación de servicios remunerados asociada a la aplicación. Para cualquier consulta sobre privacidad puedes utilizar ' +
+          LEGAL_TITULAR.support + '.',
       },
-      { t: 'h', text: '2. Qué datos se recogen' },
-      { t: 'p', text: 'Ninguno. La aplicación no recoge datos personales, no crea cuentas y no pide registro. En concreto:' },
+      { t: 'h', text: '2. Datos que se recogen' },
+      {
+        t: 'p',
+        text: 'Ninguno. La aplicación no recoge datos personales, no crea cuentas y no exige registro. En particular:',
+      },
       {
         t: 'ul',
         items: [
-          'No hay analítica, ni publicidad, ni identificadores de seguimiento.',
-          'No se envía ninguna información a servidores propios ni de terceros.',
-          'No se accede a contactos, cámara, micrófono, ubicación ni archivos ajenos.',
+          'No hay analítica, publicidad ni identificadores de seguimiento.',
+          'No se envía información a servidores propios ni de terceros: la aplicación funciona sin conexión.',
+          'No se accede a contactos, cámara, micrófono, ubicación ni archivos ajenos a los que el usuario elige expresamente.',
         ],
       },
-      { t: 'h', text: '3. Dónde se guardan tus jugadas' },
+      { t: 'h', text: '3. Dónde se guardan los datos' },
       {
         t: 'p',
-        text: 'Tus jugadas, árboles de rutas, rutas propias y preferencias se guardan solo en tu dispositivo, en el almacenamiento local de la aplicación. En Android viven en el espacio privado de la app; en Windows, en la carpeta %LOCALAPPDATA%\\FlagPlays. Se borran al desinstalar la aplicación, y en Android puedes borrarlos desde Ajustes → Aplicaciones → FlagPlays → Almacenamiento.',
+        text: 'Jugadas, formaciones, rutas, árboles de rutas, carpetas y preferencias se guardan solo en el almacenamiento local de tu dispositivo. No existe copia en la nube ni sincronización con servidores.',
       },
-      { t: 'h', text: '4. Permisos que solicita' },
+      {
+        t: 'p',
+        text: 'Si desinstalas la aplicación o borras sus datos, esa información se elimina y no puede recuperarse, salvo que previamente hayas exportado una copia (PDF, PNG o la libreta en JSON).',
+      },
+      { t: 'h', text: '4. Permisos' },
       {
         t: 'ul',
         items: [
-          'Almacenamiento (solo Android 9 o anterior): para guardar los PDF, PNG y JSON que exportas en tu carpeta de descargas.',
-          'Vibración: para el aviso táctil al guardar.',
+          'Almacenamiento (solo en versiones antiguas de Android): para guardar los archivos que exportas.',
+          'Selección de imágenes y vídeos: solo cuando pides importar o calcar una jugada desde una foto; el archivo se procesa en el dispositivo.',
+          'Vibración: aviso táctil opcional al guardar.',
         ],
       },
       {
         t: 'p',
-        text: 'No solicita ningún otro permiso. En Android 10 y posteriores usa el almacenamiento compartido del sistema sin permisos adicionales.',
+        text: 'La aplicación no solicita acceso a Internet en la versión de Android y, en la versión de escritorio, el tráfico de red está bloqueado por diseño.',
       },
-      { t: 'h', text: '5. Exportaciones e impresión' },
+      { t: 'h', text: '5. Exportaciones y uso compartido' },
       {
         t: 'p',
-        text: 'Cuando exportas un PDF, un PNG o un JSON, o cuando imprimes, el archivo se crea en tu dispositivo y eres tú quien decide a dónde va. La aplicación no lo envía a ningún sitio.',
+        text: 'Las exportaciones (PDF, PNG, JSON, enlaces o impresión) se generan en el propio dispositivo. Solo salen de él si tú decides compartirlas o guardarlas en otro servicio. En ese momento se aplican las condiciones de privacidad de ese servicio, ajenas a FlagPlays.',
       },
       { t: 'h', text: '6. Menores' },
       {
         t: 'p',
-        text: 'La aplicación es una herramienta de entrenamiento: no recoge datos de nadie, incluidos los menores, precisamente porque no recoge datos en absoluto.',
+        text: 'La aplicación puede usarse en el ámbito deportivo y educativo con menores bajo la supervisión de sus entrenadores o responsables. Al no recogerse dato alguno, no se trata información personal de menores.',
       },
-      { t: 'h', text: '7. Tus derechos' },
+      { t: 'h', text: '7. Derechos' },
       {
         t: 'p',
-        text: 'Aunque no se tratan datos personales, si tienes cualquier duda sobre el Reglamento (UE) 2016/679 (RGPD) puedes escribir a kaesar10@gmail.com. Al no existir tratamiento de datos, no hay datos que rectificar ni suprimir en servidores: los únicos datos son los que tú guardas en tu propio dispositivo y puedes borrar cuando quieras.',
+        text: 'Al no tratarse datos personales en servidores, los derechos de acceso, rectificación, supresión y portabilidad se ejercen directamente sobre el dispositivo: puedes consultar, exportar o eliminar toda la información desde la propia aplicación y desde los ajustes del sistema.',
       },
-      { t: 'h', text: '8. Cambios en esta política' },
       {
         t: 'p',
-        text: 'Si alguna vez cambia, se publicará en esta misma dirección y se actualizará la fecha del encabezado. Mientras FlagPlays no incorpore funciones que envíen datos fuera del dispositivo, esta política seguirá siendo válida.',
+        text: 'Esta política se ha redactado conforme al Reglamento (UE) 2016/679 (RGPD) y a la Ley Orgánica 3/2018 (LOPDGDD). Si en el futuro se incorporara cualquier tratamiento de datos, se informaría previamente y se atenderían los derechos reconocidos en dichas normas.',
+      },
+      { t: 'h', text: '8. Cambios' },
+      {
+        t: 'p',
+        text: 'Si la aplicación incorporara en el futuro alguna función que trate datos, esta política se actualizaría antes de su puesta en marcha y se pediría el consentimiento que corresponda.',
       },
     ],
   },
   {
     id: 'terminos',
     title: 'Términos y condiciones de uso',
-    summary: 'Condiciones para usar la app y el derecho de uso gratuito para equipos de la federación andaluza.',
+    summary: 'Condiciones generales de uso de la aplicación y derecho de uso gratuito.',
     updated: LEGAL_UPDATED,
     blocks: [
-      { t: 'h', text: '1. Quién hace FlagPlays' },
+      { t: 'h', text: '1. Objeto y aceptación' },
       {
         t: 'p',
-        text: 'Esta app ha sido desarrollada por César E. Frías Ramos con la ayuda de la IA. César es conocido por jugar en tackle en Sevilla Linces durante los años 2005-2008 y estos últimos años por entrenar y jugar en Huelva Sailors y Aljarafe Harriers. Es conocido en redes como Kaesar (@kaesar10).',
+        text: 'Estos términos regulan el uso de FlagPlays, aplicación para diseñar, guardar y exportar jugadas de flag football. La instalación, el acceso o el uso de la aplicación implican la aceptación de estas condiciones en la versión vigente. Si no las aceptas, no uses la aplicación.',
       },
-      { t: 'h', text: '2. Uso gratuito para los equipos de la federación andaluza' },
+      { t: 'h', text: '2. Licencia de uso' },
       {
         t: 'p',
-        text: 'Esta app es de carácter gratuito para los equipos de flag inscritos en la federación andaluza de fútbol americano. Se les concede derecho de uso y distribución.',
-      },
-      { t: 'p', text: 'Queda prohibido el uso a cualquier equipo que no pertenezca a dicha federación andaluza.' },
-      { t: 'h', text: '3. Código libre y aplicaciones' },
-      {
-        t: 'p',
-        text: 'Esta app es de código libre. Si te interesa modificarla, puedes solicitar el repositorio a su creador. Además, tiene app de móvil: si te interesa tenerla, hay que solicitarla en el correo kaesar10@gmail.com.',
-      },
-      { t: 'h', text: '4. Versión beta' },
-      {
-        t: 'p',
-        text: 'Esta app está en versión beta: si ves cualquier fallo, algo que falte o funcionalidad que te gustaría que tuviera, no dudes en decírselo a su creador. Las sugerencias se agradecen y ayudan a mejorar la app para todos.',
-      },
-      { t: 'h', text: '5. Tus jugadas se quedan contigo' },
-      {
-        t: 'p',
-        text: 'Esta app se instala en local, no se sube nada a ninguna base de datos ni servidor, así que puedes estar seguro de que nadie va a ver tus jugadas.',
-      },
-      { t: 'h', text: '6. Aceptación de las condiciones' },
-      {
-        t: 'p',
-        text: 'Para usar la aplicación debes aceptar estas condiciones. La aceptación se guarda en tu dispositivo y no vuelve a pedirse; puedes releerlas cuando quieras en el menú ⋮ → Términos y condiciones.',
-      },
-      { t: 'h', text: '7. Ámbito deportivo y responsabilidad' },
-      {
-        t: 'p',
-        text: 'FlagPlays es una herramienta de dibujo y planificación. Las jugadas, lecturas y consejos son propuestas de entrenamiento y no garantizan resultados deportivos. Cada entrenador decide qué jugadas usar y cómo enseñarlas. El fútbol bandera es un deporte sin contacto: la app recuerda practicarlo con respeto a las reglas y a los rivales.',
+        text: 'Se concede una licencia de uso gratuita, personal, no exclusiva e intransferible para utilizar FlagPlays con fines deportivos, formativos o de entrenamiento, en cualquier equipo, club, escuela o usuario particular, sin limitación territorial.',
       },
       {
         t: 'p',
-        text: 'La aplicación se ofrece «tal cual», sin garantía de ningún tipo. El autor no se hace responsable de daños derivados del uso de la app, incluida la pérdida de las jugadas guardadas (puedes exportar tu libreta a JSON como copia de seguridad).',
+        text: 'La aplicación se distribuye también como software libre. El código fuente está disponible en ' +
+          LEGAL_TITULAR.repo +
+          ' y puede consultarse, modificarse y reutilizarse conforme a la licencia publicada en ese repositorio.',
       },
-      { t: 'h', text: '8. Marcas de terceros' },
+      { t: 'h', text: '3. Condiciones de uso' },
+      {
+        t: 'ul',
+        items: [
+          'Usar la aplicación de forma lícita y conforme a estas condiciones.',
+          'No utilizarla para actividades ilícitas ni para dañar a terceros.',
+          'No presentar la aplicación como un producto propio ni redistribuirla con fines comerciales.',
+          'No retirar los avisos de autoría, licencia o marca del proyecto.',
+        ],
+      },
+      { t: 'h', text: '4. Versión en desarrollo' },
       {
         t: 'p',
-        text: 'NFL FLAG, USA Flag y el resto de marcas citadas pertenecen a sus propietarios. Esta aplicación no está afiliada, patrocinada ni respaldada por la NFL ni por ninguna liga o federación.',
+        text: 'La aplicación se encuentra en fase de desarrollo activo. Puede contener errores, cambiar funciones o incorporar mejoras sin previo aviso. No se garantiza que todas las funciones estén disponibles de forma permanente ni que el formato de los archivos exportados se mantenga invariable.',
+      },
+      { t: 'h', text: '5. Contenido creado por el usuario' },
+      {
+        t: 'p',
+        text: 'Las jugadas, formaciones, rutas, notas y cualquier otro contenido que crees son tuyos. No se reclama ningún derecho sobre ellos y permanecen únicamente en tu dispositivo. Eres responsable de su uso y de las copias de seguridad que decidas guardar.',
+      },
+      { t: 'h', text: '6. Propiedad intelectual' },
+      {
+        t: 'p',
+        text: 'El nombre de la aplicación, su diseño, sus textos, sus iconos y el código fuente de este proyecto pertenecen al proyecto FlagPlays. Las marcas y contenidos de terceros citados (por ejemplo, denominaciones de sistemas de juego o de organizaciones deportivas) pertenecen a sus respectivos titulares. Esta aplicación no está afiliada, patrocinada ni respaldada por ninguna de esas organizaciones.',
+      },
+      { t: 'h', text: '7. Garantías y responsabilidad' },
+      {
+        t: 'p',
+        text: 'La aplicación se ofrece «tal cual» y «según disponibilidad», sin garantía de funcionamiento ininterrumpido ni de ausencia de errores. En la medida permitida por la ley, no se responde de daños indirectos, pérdida de datos derivada de un borrado o de un fallo del dispositivo, ni de las decisiones deportivas tomadas a partir de las jugadas diseñadas con la aplicación.',
+      },
+      {
+        t: 'p',
+        text: 'El usuario es responsable de mantener copias de seguridad de su libreta mediante las exportaciones disponibles.',
+      },
+      { t: 'h', text: '8. Actualizaciones y modificaciones' },
+      {
+        t: 'p',
+        text: 'Estos términos pueden actualizarse para reflejar cambios en la aplicación o en la normativa aplicable. La versión vigente será siempre la que muestre la aplicación y, si la modificación es sustancial, se volverá a solicitar su aceptación.',
+      },
+      { t: 'h', text: '9. Legislación aplicable y resolución de conflictos' },
+      {
+        t: 'p',
+        text: 'Estas condiciones se rigen por la legislación española. Cualquier controversia derivada del uso de la aplicación se someterá a los juzgados y tribunales competentes conforme a la normativa aplicable, respetando en todo caso los derechos que la ley reconoce al consumidor.',
+      },
+      { t: 'h', text: '10. Aceptación' },
+      {
+        t: 'p',
+        text: 'Para utilizar FlagPlays debes leer y aceptar estos términos y la política de privacidad.',
       },
     ],
   },
   {
     id: 'aviso-legal',
     title: 'Aviso legal',
-    summary: 'Titular, condiciones de acceso y propiedad intelectual (LSSI-CE).',
+    summary: 'Titularidad, condiciones de acceso y propiedad intelectual.',
     updated: LEGAL_UPDATED,
     blocks: [
-      { t: 'h', text: '1. Datos del titular' },
+      { t: 'h', text: '1. Identificación' },
       {
         t: 'p',
-        text: 'En cumplimiento del artículo 10 de la Ley 34/2002 de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), se informa de que el titular de esta aplicación y de su sitio web es César E. Frías Ramos, con correo de contacto kaesar10@gmail.com.',
+        text: 'FlagPlays es un proyecto de software gratuito y de código abierto destinado al diseño de jugadas de flag football. No existe actividad comercial, publicidad ni prestación de servicios remunerados asociada a la aplicación.',
       },
       { t: 'h', text: '2. Objeto' },
       {
         t: 'p',
-        text: 'FlagPlays es una aplicación de dibujo y gestión de jugadas de flag football, de uso gratuito para los equipos de la federación andaluza de fútbol americano. La aplicación se distribuye como aplicación de escritorio para Windows y como aplicación Android, y su código puede solicitarse al titular.',
+        text: 'La aplicación permite dibujar, guardar, imprimir y compartir jugadas de flag football, así como gestionar un catálogo de jugadas y muñequeras de consulta. Su finalidad es exclusivamente deportiva, formativa y de entrenamiento.',
       },
       { t: 'h', text: '3. Condiciones de acceso y uso' },
       {
         t: 'p',
-        text: 'El acceso a la app es libre y gratuito y no requiere registro. El usuario se compromete a hacer un uso adecuado de la aplicación y a no emplearla para fines ilícitos o contrarios a las presentes condiciones.',
+        text: 'En cumplimiento de la Ley 34/2002, de 11 de julio, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), se informa de que esta aplicación no presta servicios de la sociedad de la información de carácter comercial ni realiza actividad económica.',
+      },
+      {
+        t: 'p',
+        text: 'El acceso a la aplicación es libre y gratuito y no requiere registro. El usuario se compromete a hacer un uso diligente y lícito de la aplicación y de los materiales que genere con ella, conforme a los términos y condiciones de uso.',
       },
       { t: 'h', text: '4. Propiedad intelectual e industrial' },
       {
         t: 'p',
-        text: 'El diseño de la aplicación, su código fuente, los textos, los iconos y el resto de elementos propios están protegidos por la normativa de propiedad intelectual. Las jugadas que crea el usuario son suyas. Las marcas y escudos de clubes o ligas citados pertenecen a sus respectivos titulares.',
+        text: 'El diseño de la aplicación, su código fuente, los textos, los iconos y el resto de elementos propios están protegidos por la normativa de propiedad intelectual e industrial. Se permite su consulta y reutilización conforme a la licencia del repositorio del proyecto.',
       },
       {
         t: 'p',
-        text: 'Se permite el uso personal y de equipo en los términos del apartado 2 de los Términos y condiciones. Queda prohibida la venta de la aplicación o su distribución comercial sin autorización escrita del titular.',
+        text: 'Queda prohibida la reproducción, distribución o transformación de los elementos del proyecto para su explotación comercial sin autorización expresa.',
       },
       { t: 'h', text: '5. Exclusión de responsabilidad' },
       {
         t: 'p',
-        text: 'El titular no garantiza la disponibilidad ininterrumpida de la aplicación ni la ausencia de errores. La aplicación se ofrece «tal cual» y el usuario la utiliza bajo su responsabilidad.',
+        text: 'No se garantiza la disponibilidad ininterrumpida de la aplicación ni la ausencia de errores. Tampoco se garantiza la exactitud de las jugadas que el usuario cree ni su idoneidad para una competición concreta. El uso de la aplicación no sustituye el criterio técnico del entrenador.',
       },
       { t: 'h', text: '6. Enlaces' },
       {
         t: 'p',
-        text: 'La aplicación no incluye enlaces a sitios de terceros que recojan datos. Cualquier enlace externo que aparezca (por ejemplo, al repositorio del código) se rige por las condiciones del sitio de destino.',
+        text: 'La aplicación no incluye enlaces que recojan datos personales. Cualquier enlace externo que aparezca se ofrece a título informativo y no implica relación con el sitio enlazado.',
       },
       { t: 'h', text: '7. Legislación aplicable y jurisdicción' },
       {
         t: 'p',
-        text: 'Estas condiciones se rigen por la legislación española. Para cualquier controversia serán competentes los juzgados y tribunales que correspondan conforme a la ley aplicable.',
+        text: 'Estas condiciones se rigen por la legislación española. Para cualquier controversia serán competentes los juzgados y tribunales que correspondan conforme a la normativa aplicable.',
       },
     ],
   },
   {
     id: 'licencia',
     title: 'Licencia de uso y créditos',
-    summary: 'Qué puedes hacer con la app, qué no, y de dónde salen sus contenidos.',
+    summary: 'Qué puedes hacer con la aplicación, qué no, y de dónde salen sus contenidos.',
     updated: LEGAL_UPDATED,
     blocks: [
       { t: 'h', text: '1. Licencia de uso' },
       {
         t: 'p',
-        text: 'Se concede a los equipos de flag inscritos en la federación andaluza de fútbol americano una licencia gratuita, no exclusiva e intransferible para instalar y usar FlagPlays, y para compartir la aplicación con otros equipos de la misma federación. El usuario conserva la propiedad de todas las jugadas que cree.',
+        text: 'Se concede una licencia gratuita, personal, no exclusiva e intransferible para usar FlagPlays con fines deportivos, formativos o de entrenamiento. La licencia no comprende la explotación comercial de la aplicación.',
       },
-      { t: 'h', text: '2. Código libre' },
+      { t: 'h', text: '2. Código abierto' },
       {
         t: 'p',
-        text: 'FlagPlays es software de código libre. Puedes solicitar el repositorio al creador y modificarlo para tu equipo. Si publicas una versión modificada, se agradece que mantengas la mención al autor original.',
+        text: 'El código fuente está publicado en ' +
+          LEGAL_TITULAR.repo +
+          '. Puede consultarse, modificarse y reutilizarse conforme a la licencia que figure en ese repositorio, conservando los avisos de autoría y licencia.',
       },
-      { t: 'h', text: '3. Qué no se permite' },
+      { t: 'h', text: '3. Qué no está permitido' },
       {
         t: 'ul',
         items: [
           'Vender la aplicación o cobrar por su distribución.',
-          'Retirar los avisos de autoría.',
-          'Usarla en equipos que no pertenezcan a la federación andaluza de fútbol americano.',
+          'Retirar los avisos de autoría o de licencia.',
+          'Presentar el proyecto como un producto propio.',
         ],
       },
       { t: 'h', text: '4. Créditos y contenidos de terceros' },
       {
         t: 'ul',
         items: [
-          'Las métricas de las fuentes usadas al generar los PDF provienen de las métricas AFM públicas de Adobe.',
+          'Las métricas tipográficas usadas al generar los PDF provienen de las métricas AFM públicas de Adobe.',
           'Los iconos y gráficos son propios, generados para la aplicación.',
-          'Los nombres de jugadas del club que aparecen en el catálogo provienen de los playbooks del propio club.',
+          'Las denominaciones de sistemas de juego y de organizaciones deportivas que puedan citarse pertenecen a sus titulares y se usan con finalidad descriptiva.',
         ],
       },
-      { t: 'h', text: '5. Contacto' },
+      { t: 'h', text: '5. Soporte' },
       {
         t: 'p',
-        text: 'Para pedir el repositorio, la app de móvil o plantear cualquier duda: kaesar10@gmail.com.',
+        text: 'Las dudas, incidencias y sugerencias se atienden a través de ' + LEGAL_TITULAR.support + '.',
       },
     ],
   },
@@ -230,44 +274,49 @@ export const LEGAL_DOCS = [
       {
         t: 'ul',
         items: [
-          '¿Se recopilan o comparten datos de usuario? No.',
-          '¿Se cifran los datos en tránsito? No aplica: no hay transmisión de datos.',
-          '¿Se pueden solicitar la eliminación de datos? No hay datos en servidores; los que guardas en tu dispositivo se borran desinstalando la app o desde los ajustes del sistema.',
-          '¿Se comparten datos con terceros? No. No hay SDK de terceros, ni analítica, ni publicidad.',
-          '¿Contiene anuncios? No.',
+          'No se recogen datos personales.',
+          'No se comparten datos con terceros.',
+          'Todos los datos se guardan en el dispositivo.',
+          'No se solicita acceso a Internet en Android.',
         ],
       },
-      { t: 'h', text: 'Permisos declarados' },
-      {
-        t: 'ul',
-        items: [
-          'android.permission.WRITE_EXTERNAL_STORAGE (limitado a Android 9 o anterior): guardar las exportaciones en Descargas.',
-          'android.permission.VIBRATE: aviso táctil al guardar.',
-        ],
-      },
-      { t: 'h', text: 'Menores' },
+      { t: 'h', text: 'Datos a los que accede' },
       {
         t: 'p',
-        text: 'No hay recogida de datos de ningún usuario, por lo que no hay tratamiento de datos de menores. El público objetivo de la ficha es de 13 años o más.',
+        text: 'Solo se accede a los archivos que el usuario elige expresamente (imágenes para calcar una jugada) y se procesan en el dispositivo. No se envía nada fuera de él.',
+      },
+      { t: 'h', text: 'Seguridad' },
+      {
+        t: 'p',
+        text: 'La información se guarda en el almacenamiento local de la aplicación. Al desinstalarla o borrar sus datos, se elimina definitivamente del dispositivo.',
+      },
+      { t: 'h', text: 'Eliminación de datos' },
+      {
+        t: 'p',
+        text: 'El usuario puede eliminar cualquier jugada desde la propia aplicación y todos los datos desinstalando la aplicación o borrando su almacenamiento desde los ajustes del sistema.',
       },
     ],
   },
 ];
 
-/** Documento suelto por id. */
 export function getLegalDoc(id) {
   return LEGAL_DOCS.find((doc) => doc.id === id) || null;
 }
 
-/** Texto plano de un documento (para copiar, buscar o generar documentos). */
+/** Texto plano de un documento (para compartir, imprimir o generar la web). */
 export function legalDocToText(doc) {
   if (!doc) return '';
-  const out = [doc.title, `Actualizado: ${doc.updated}`, ''];
-  for (const block of doc.blocks) {
-    if (block.t === 'h') out.push('', block.text, '');
-    else if (block.t === 'p') out.push(block.text);
-    else if (block.t === 'ul') for (const item of block.items) out.push(`- ${item}`);
-    else if (block.t === 'note') out.push(`[${block.text}]`);
+  const partes = [doc.title];
+  if (doc.updated) partes.push(`Actualizado: ${doc.updated}`);
+  if (doc.summary) partes.push(doc.summary);
+  for (const block of doc.blocks || []) {
+    if (block.t === 'ul') {
+      partes.push((block.items || []).map((item) => `- ${item}`).join('\n'));
+    } else if (block.t === 'h') {
+      partes.push(`\n${block.text}`);
+    } else {
+      partes.push(block.text);
+    }
   }
-  return out.join('\n');
+  return partes.join('\n\n');
 }

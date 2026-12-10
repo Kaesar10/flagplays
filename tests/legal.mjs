@@ -18,7 +18,8 @@ ok(
   LEGAL_DOCS.map((d) => d.id).join(',') === 'privacidad,terminos,aviso-legal,licencia,datos-play',
   'los identificadores son los esperados'
 );
-ok(LEGAL_TITULAR.email.includes('@'), 'el titular tiene un correo de contacto válido');
+ok(!LEGAL_TITULAR.email, 'no se publica un correo personal');
+ok(/^https:\/\//.test(LEGAL_TITULAR.repo), 'el proyecto publica su repositorio');
 ok(LEGAL_UPDATED.length > 5, 'los documentos llevan fecha de actualización');
 
 for (const doc of LEGAL_DOCS) {
@@ -42,12 +43,14 @@ for (const doc of LEGAL_DOCS) {
 const privacidad = getLegalDoc('privacidad');
 const textoPriv = legalDocToText(privacidad).toLowerCase();
 ok(textoPriv.includes('no recoge') || textoPriv.includes('ninguno'), 'la privacidad dice que no se recogen datos');
-ok(textoPriv.includes(LEGAL_TITULAR.email.toLowerCase()), 'la privacidad da un correo de contacto');
+ok(!/@[a-z0-9.-]+\.[a-z]{2,}/i.test(textoPriv), 'la privacidad no expone ningún correo');
 ok(textoPriv.includes('rgpd'), 'la privacidad menciona el RGPD');
 
 const terminos = legalDocToText(getLegalDoc('terminos')).toLowerCase();
-ok(terminos.includes('federación andaluza'), 'los términos recogen la condición de la federación');
-ok(terminos.includes('código libre'), 'los términos recogen el código libre');
+const terminosSinEnlaces = terminos.replace(/https?:\/\/\S+/g, '');
+ok(!/césar|caesar|kaesar|harriers|linces|sailors|federación andaluza/i.test(terminosSinEnlaces), 'los términos no citan personas ni clubes');
+ok(terminos.includes('sin limitación territorial'), 'la licencia no restringe por territorio ni federación');
+ok(terminos.includes('software libre') || terminos.includes('código abierto'), 'los términos recogen el software libre');
 
 const aviso = legalDocToText(getLegalDoc('aviso-legal')).toLowerCase();
 ok(aviso.includes('lssi'), 'el aviso legal cita la LSSI');
@@ -68,7 +71,7 @@ const jsonFile = path.join(root, 'docs', 'legal.json');
 ok(fs.existsSync(jsonFile), 'existe docs/legal.json');
 const data = JSON.parse(fs.readFileSync(jsonFile, 'utf8'));
 ok(data.docs.length === LEGAL_DOCS.length, 'el JSON trae todos los documentos');
-ok(data.titular.email === LEGAL_TITULAR.email, 'el JSON lleva los datos del titular');
+ok(data.titular.app === LEGAL_TITULAR.app, 'el JSON lleva los datos del proyecto');
 ok(data.docs.every((d) => d.text && d.text.length > 400), 'cada documento del JSON tiene su texto');
 
 console.log(`OK: ${n} comprobaciones de los textos legales (tests/legal.mjs).`);

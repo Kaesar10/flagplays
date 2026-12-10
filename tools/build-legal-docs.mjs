@@ -54,7 +54,7 @@ function pagina(doc) {
       ${doc.blocks.map(bloqueHTML).join('\n      ')}
       <div class="nav">
         ${nav} · <a href="./">Inicio</a><br /><br />
-        Contacto: <a href="mailto:${esc(LEGAL_TITULAR.email)}">${esc(LEGAL_TITULAR.email)}</a>
+        Proyecto: <a href="${esc(LEGAL_TITULAR.repo)}">${esc(LEGAL_TITULAR.repo)}</a>
       </div>
     </main>
   </body>

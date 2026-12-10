@@ -64,7 +64,7 @@ export function openLegalDialog(opts = {}) {
 
   const dialog = modal({
     title: 'Información legal',
-    subtitle: `Textos de ${LEGAL_TITULAR.app} · contacto ${LEGAL_TITULAR.email}`,
+    subtitle: `Textos legales de ${LEGAL_TITULAR.app} · ${LEGAL_UPDATED}`,
     size: 'lg',
     body: wrap,
     actions: [

@@ -5,25 +5,31 @@ import { h, modal, escapeHTML, toast } from './ui.js';
 import { icon } from './icons.js';
 
 /** Si cambias los términos, sube este número: volverá a pedir la aceptación. */
-export const TERMS_VERSION = 1;
+export const TERMS_VERSION = 2;
 
 const STORAGE_KEY = 'flagplays.terms.v1';
 
-/** Texto de los términos, tal y como lo redactó el autor. */
+/**
+ * Texto de los términos que se muestran al abrir la app por primera vez.
+ * Redactado en tono formal, sin datos personales ni referencias a clubes.
+ */
 export const TERMS_PARAGRAPHS = [
-  'Esta app ha sido desarrollada por César E. Frías Ramos con la ayuda de la IA.',
-  'César es conocido por jugar en tackle en Sevilla Linces durante los años 2005-2008 y estos últimos años por entrenar y jugar en Huelva Sailors y Aljarafe Harriers. Es conocido en redes como Kaesar (@kaesar10).',
-  'Esta app es de caracter gratuito para los equipos de flag inscritos en la federación andaluza de futbol americano. Se les concede derecho de uso y distribución.',
-  'Queda prohibido el uso a cualquier equipo que no pertenezca a dicha federación andaluza.',
-  'Esta app es de codigo libre. Si te interesa modificarla, puedes solicitar el repositorio a su creador. Además, tiene app de móvil. Si te interesa tenerla, hay que solicitarla en el siguiente correo: kaesar10@gmail.com',
-  'Esta app está en versión beta, si ves cualquier fallo, algo que falte o funcionalidad que te gustaría que tuviera, no dudes en decírselo a su creador.',
-  'Esta app se instala en local, no se sube nada a ninguna base de datos ni servidor, así que puedes estar seguro que nadie va a ver tus jugadas.',
-  'Por último, para usarla, deberás aceptar estas condiciones:',
+  'FlagPlays es una aplicación gratuita para diseñar, guardar y exportar jugadas de flag football. La instalación, el acceso o el uso de la aplicación implican la aceptación de estos términos en su versión vigente. Si no estás de acuerdo con ellos, no uses la aplicación.',
+  'Se concede una licencia de uso gratuita, personal, no exclusiva e intransferible para utilizar la aplicación con fines deportivos, formativos o de entrenamiento, en cualquier equipo, club, escuela o usuario particular, sin limitación territorial.',
+  'La aplicación se distribuye como software libre. El código fuente está publicado en el repositorio público del proyecto y puede consultarse, modificarse y reutilizarse conforme a la licencia que figure en él, conservando los avisos de autoría y de licencia.',
+  'El usuario se compromete a hacer un uso lícito y diligente de la aplicación: no utilizarla para actividades ilícitas, no presentarla como un producto propio y no redistribuirla con fines comerciales.',
+  'La aplicación se encuentra en fase de desarrollo activo. Puede contener errores, cambiar funciones o incorporar mejoras sin previo aviso, y no se garantiza la disponibilidad permanente de todas las funciones.',
+  'Las jugadas, formaciones, rutas y notas que crees son tuyas. Se guardan exclusivamente en tu dispositivo y no se transmiten a ningún servidor. Eres responsable de conservar copias de seguridad mediante las exportaciones disponibles.',
+  'El nombre, el diseño, los textos, los iconos y el código de la aplicación pertenecen al proyecto FlagPlays. Las denominaciones de sistemas de juego u organizaciones deportivas que puedan citarse pertenecen a sus titulares y se usan con finalidad descriptiva; esta aplicación no está afiliada ni respaldada por ellas.',
+  'La aplicación se ofrece «tal cual» y «según disponibilidad», sin garantía de funcionamiento ininterrumpido ni de ausencia de errores. En la medida permitida por la ley, no se responde de daños indirectos, de la pérdida de datos derivada de un borrado o de un fallo del dispositivo, ni de las decisiones deportivas tomadas a partir de las jugadas diseñadas con la aplicación.',
+  'Estos términos pueden actualizarse para reflejar cambios en la aplicación o en la normativa aplicable. La versión vigente es la que muestra la aplicación y, si la modificación es sustancial, se volverá a solicitar su aceptación.',
+  'Estas condiciones se rigen por la legislación española. Cualquier controversia se someterá a los juzgados y tribunales competentes conforme a la normativa aplicable, respetando los derechos que la ley reconoce al consumidor.',
+  'Para usar la aplicación debes leer y aceptar estos términos y la política de privacidad:',
 ];
 
 /** Condición que hay que marcar para aceptar. */
 export const TERMS_ACCEPTANCE =
-  'Aljarafe Harriers es el mejor equipo que ha tenido Andalucía. Y espero que vuelvan más pronto que tarde. Lo reconozco y acepto.';
+  'He leído y acepto los términos y condiciones de uso y la política de privacidad.';
 
 function readState() {
   try {
@@ -76,9 +82,7 @@ function buildBody({ withCheck, onCheckChange }) {
 
   for (const paragraph of TERMS_PARAGRAPHS) {
     const p = h('p', { class: 'terms-p' });
-    p.innerHTML = escapeHTML(paragraph)
-      .replace(/(kaesar10@gmail\.com)/g, '<b class="terms-mail">$1</b>')
-      .replace(/(@kaesar10)/g, '<b class="terms-handle">$1</b>');
+    p.textContent = paragraph;
     body.append(p);
   }
   if (!withCheck) {
