@@ -101,7 +101,7 @@ export function createCatalogEditor(options = {}) {
     throw new Error('createCatalogEditor: hace falta un contenedor «root» válido');
   }
   const store = options.store || null;
-  const { onClose, onAdd, onEdit, onWristband } = options;
+  const { onClose, onAdd, onEdit, onWristband, onFolder } = options;
 
   const items = allCatalogPlays();
   const facets = catalogFacets(items);
