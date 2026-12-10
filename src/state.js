@@ -3,6 +3,7 @@ import { emptyPlaybook, normalizePlaybook, createPlay, clonePlay, uid, blankPlay
 import { DEFAULT_APPEARANCE, normalizeAppearance, normalizePlayerStyle } from './appearance.js';
 
 const KEY = 'flagplays.v1';
+const BACKUP_KEY = 'flagplays.prev.v1';
 const MAX_HISTORY = 100;
 
 export const DEFAULT_UI = {
@@ -85,6 +86,19 @@ export function createStore() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       try {
+        // Si la libreta se queda con menos jugadas, guarda la versión anterior:
+        // así un borrado accidental se puede recuperar.
+        const cuenta = (state.playbook.plays || []).filter((p) => p.inLibrary !== false).length;
+        const previo = localStorage.getItem(KEY);
+        if (previo) {
+          try {
+            const antes = JSON.parse(previo);
+            const antesCuenta = (antes?.playbook?.plays || []).filter((p) => p.inLibrary !== false).length;
+            if (cuenta < antesCuenta) localStorage.setItem(BACKUP_KEY, previo);
+          } catch {
+            /* el guardado anterior no era válido */
+          }
+        }
         localStorage.setItem(
           KEY,
           JSON.stringify({ playbook: state.playbook, playId: state.playId, ui: state.ui })
@@ -236,27 +250,6 @@ export function createStore() {
         s.selection = { ids: [], editing: null };
       }, { reason: 'plays' });
       return copy;
-    },
-    /** Quita una jugada de la libreta (sigue existiendo en el catálogo). */
-    setInLibrary(id, valor) {
-      const hay = state.playbook.plays.find((p) => p.id === id);
-      if (!hay) return;
-      update((s) => {
-        const play = s.playbook.plays.find((p) => p.id === id);
-        if (!play) return;
-        play.inLibrary = !!valor;
-        if (!valor) {
-          // Las carpetas solo guardan jugadas de la libreta.
-          for (const f of s.playbook.folders || []) {
-            f.playIds = f.playIds.filter((x) => x !== id);
-          }
-          if (s.playId === id) {
-            const siguiente = s.playbook.plays.find((p) => p.inLibrary !== false);
-            s.playId = siguiente ? siguiente.id : null;
-            s.selection = { ids: [], editing: null };
-          }
-        }
-      }, { reason: 'plays' });
     },
     /** Quita una jugada de la libreta (sigue existiendo en el catálogo). */
     setInLibrary(id, valor) {
@@ -746,7 +739,6 @@ export function createStore() {
     state,
     getPlay,
     getPlaybook: () => state.playbook,
-  getLibraryPlays: () => state.playbook.plays.filter((p) => p.inLibrary !== false),
   getLibraryPlays: () => state.playbook.plays.filter((p) => p.inLibrary !== false),
     getAppearance: () => normalizeAppearance(state.playbook.appearance),
     getTrees: () => state.playbook.trees || [],

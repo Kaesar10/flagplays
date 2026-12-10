@@ -100,6 +100,7 @@ export function createEditor({ svg, stage, store, onSelectionChange }) {
     svg.setAttribute('viewBox', `0 0 ${size.w} ${size.h}`);
     svg.innerHTML = html;
     svg.classList.toggle('tool-route', tool === 'route');
+  svg.classList.toggle('tool-ball', tool === 'ball');
     renderOverlay();
     updateContextBar();
   }
@@ -298,27 +299,44 @@ function menuReceptorDe(playerId, ancla) {
     // --- el balón
     if (selectedBall) {
       const target = play.players.find((p) => p.id === play.ball?.targetId);
+      const ball = play.ball || {};
+      const tramos = (ball.path || []).length;
       ctxBar.classList.remove('is-drawing');
       ctxBar.append(
-        h('span', { class: 'ctx-tag', text: 'Pase' }),
+        h('span', { class: 'ctx-tag', text: 'Balón' }),
         ctxBtn({
-          label: target ? `Receptor: ${target.label}` : 'Elegir receptor',
+          label: target ? `Recibe: ${target.label}` : 'Elegir receptor',
           icono: 'target',
           primary: !target,
           onClick: (e) => menuReceptor(e.currentTarget),
         }),
         ctxBtn({
-          label: `Sale a ${Number(play.ball?.releaseAt ?? 0.9).toString().replace('.', ',')} s`,
-          icono: 'timer',
-          onClick: (e) => menuLanzamiento(e.currentTarget),
+          label: tramos ? `Recorrido (${tramos})` : 'Dibujar recorrido',
+          icono: 'route',
+          title: 'Dibujar por dónde va el balón',
+          onClick: () => setTool('ball'),
         }),
-        target
-          ? ctxBtn({ label: 'Quitar pase', icono: 'x', danger: true, onClick: () => store.actions.setBall({ targetId: null }) })
+        ctxBtn({
+          label: ball.anchor ? 'Mover balón' : 'Colocar balón',
+          icono: 'disc',
+          onClick: () => setTool('ball'),
+        }),
+        tramos
+          ? ctxBtn({
+              label: 'Borrar recorrido',
+              icono: 'x',
+              danger: true,
+              onClick: () => store.actions.setBall({ path: [] }),
+            })
           : null,
-        ctxBtn({ label: 'Cerrar', icono: 'x', onClick: cerrar })
+        ctxBtn({
+          label: 'Quitar balón',
+          icono: 'trash',
+          danger: true,
+          onClick: () => store.actions.setBall({ anchor: null, path: [], targetId: null, passes: [] }),
+        })
       );
-      ctxBar.hidden = false;
-      ctxAnchor = { x: Math.max(12, stage.getBoundingClientRect().width / 2), y: 14 };
+      colocarBarra(['__ball__']);
       posicionarBarra();
       return;
     }
@@ -590,6 +608,22 @@ function menuReceptorDe(playerId, ancla) {
       };
       store.begin();
       capture(evt);
+      return;
+    }
+
+    // Balón: clic en el campo coloca el balón o añade un tramo a su recorrido.
+    if (tool === 'ball') {
+      evt.preventDefault();
+      const pt = maybeSnap(toField(evt));
+      const ball = play.ball || {};
+      if (!ball.anchor) {
+        store.actions.setBall({ anchor: { x: pt.x, y: pt.y }, path: [] });
+      } else {
+        const path = (ball.path || []).slice();
+        path.push({ x: pt.x, y: pt.y });
+        store.actions.setBall({ path });
+      }
+      render();
       return;
     }
 

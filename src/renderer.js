@@ -455,9 +455,60 @@ function routeHandles(play, view, th, opts) {
   return parts.join('');
 }
 
+/**
+ * Balón colocado a mano y su recorrido. Devuelve '' si la jugada no tiene
+ * ninguno de los dos, para seguir con el balón del pase.
+ */
+function ballSuelto(play, view, th, opts) {
+  const ball = play.ball || {};
+  const anchor = ball.anchor || null;
+  const puntos = Array.isArray(ball.path) ? ball.path : [];
+  if (!anchor && !puntos.length) return '';
+  const partida = anchor || puntos[0] || { x: 0, y: 0 };
+  const bs = Math.max(3.2, Math.min(6, view.ppy * 0.3));
+  const out = [];
+  if (puntos.length) {
+    const px = puntos.map((pt) => fieldToPx(pt, view));
+    let d = `M ${n(px[0].x)} ${n(px[0].y)}`;
+    for (let i = 1; i < px.length; i += 1) {
+      const a = px[i - 1];
+      const b = px[i];
+      if (puntos[i].curve === 'smooth') {
+        const cx = (a.x + b.x) / 2 + (b.y - a.y) * 0.18;
+        const cy = (a.y + b.y) / 2 - (b.x - a.x) * 0.18;
+        d += ` Q ${n(cx)} ${n(cy)} ${n(b.x)} ${n(b.y)}`;
+      } else {
+        d += ` L ${n(b.x)} ${n(b.y)}`;
+      }
+    }
+    // punta de flecha
+    const ult = px[px.length - 1];
+    const ant = px[px.length - 2] || ult;
+    const ang = Math.atan2(ult.y - ant.y, ult.x - ant.x);
+    const largo = Math.max(6, bs * 2.1);
+    const p1 = { x: ult.x - Math.cos(ang - 0.42) * largo, y: ult.y - Math.sin(ang - 0.42) * largo };
+    const p2 = { x: ult.x - Math.cos(ang + 0.42) * largo, y: ult.y - Math.sin(ang + 0.42) * largo };
+    out.push(
+      `<g data-ball-path="1" style="pointer-events:stroke;cursor:pointer">` +
+        `<path d="${d}" fill="none" stroke="${th.throwLine}" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>` +
+        `<path d="M ${n(p1.x)} ${n(p1.y)} L ${n(ult.x)} ${n(ult.y)} L ${n(p2.x)} ${n(p2.y)}" fill="none" stroke="${th.throwLine}" stroke-width="1.5" stroke-linecap="round"/>` +
+        `</g>`
+    );
+  }
+  if (anchor) {
+    const a = fieldToPx(partida, view);
+    out.push(
+      `<g data-ball="1" style="cursor:pointer"><ellipse cx="${n(a.x)}" cy="${n(a.y)}" rx="${n(bs)}" ry="${n(bs * 0.62)}" fill="${th.ball}" stroke="${th.ballStripe}" stroke-width="0.8" transform="rotate(-20 ${n(a.x)} ${n(a.y)})"/></g>`
+    );
+  }
+  return out.join('');
+}
+
 function ballLayer(play, view, th, opts) {
   const t = opts.time || 0;
   const dur = opts.duration || computePlayDuration(play);
+  const suelto = ballSuelto(play, view, th, opts);
+  if (suelto) return suelto;
   const legs = passesOf(play);
   const qb = throwerOf(play);
   const targetId = play.ball?.targetId;

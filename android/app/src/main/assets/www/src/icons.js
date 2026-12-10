@@ -1,5 +1,14 @@
 // Iconos SVG inline (trazo, 24x24). Sin dependencias.
 const P = {
+  /* --- balón (para la herramienta de balón) --- */
+  ball: {
+    fill: true,
+    d: '<ellipse cx="12" cy="12" rx="8.4" ry="5.4" transform="rotate(-32 12 12)"/><path d="M9.6 14.2c1.4 1.4 3.4 1.6 5 .4" fill="none" stroke="#0b1114" stroke-width="1.4" stroke-linecap="round"/>',
+  },
+  'disc': {
+    fill: true,
+    d: '<circle cx="12" cy="12" r="7.6"/>',
+  },
   /* --- iconos de sección (rellenos, para la barra y el menú) --- */
   's-folder': {
     fill: true,

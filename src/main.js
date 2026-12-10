@@ -208,6 +208,7 @@ function announceSelection() {
 const TOOLS = [
   { group: 'tool', id: 'select', label: 'Mover', icon: 'cursor', hint: 'V' },
   { group: 'tool', id: 'route', label: 'Ruta', icon: 'route', hint: 'R' },
+  { group: 'tool', id: 'ball', label: 'Balón', icon: 'disc', hint: 'B' },
 ];
 
 function syncTools() {
@@ -770,6 +771,32 @@ function openPrintSection(opts = {}) {
 
 let calcoAbierto = false;
 
+/** Recupera la libreta anterior si un borrado se fue de las manos. */
+async function restaurarCopia() {
+  let previo = null;
+  try {
+    previo = localStorage.getItem('flagplays.prev.v1');
+  } catch {
+    previo = null;
+  }
+  const jugadas = previo ? (JSON.parse(previo)?.playbook?.plays || []).filter((p) => p.inLibrary !== false).length : 0;
+  if (!jugadas) return toast('No hay ninguna copia guardada', 'error');
+  const ok = await confirmDialog({
+    title: 'Restaurar copia de seguridad',
+    message: `Se recuperará la libreta anterior, con ${jugadas} jugada${jugadas === 1 ? '' : 's'}. La actual se sustituye.`,
+    confirmLabel: 'Restaurar',
+  });
+  if (!ok) return;
+  try {
+    const datos = JSON.parse(previo);
+    store.actions.replacePlaybook?.(datos.playbook);
+    toast(`Libreta restaurada (${jugadas} jugadas)`, 'ok', 2600);
+  } catch (err) {
+    console.warn('[restaurar]', err);
+    toast('No se pudo restaurar la copia', 'error');
+  }
+}
+
 /** Importa una o varias imágenes: cada una se convierte en una jugada. */
 function importarImagenes() {
   importarJugadasDeImagenes({
@@ -1078,6 +1105,11 @@ function openMainMenu(anchor) {
       },
     },
     { label: 'Importar jugadas desde imágenes…', icon: 'layers', onClick: () => importarImagenes() },
+    {
+      label: 'Restaurar copia de seguridad',
+      icon: 'undo',
+      onClick: () => restaurarCopia(),
+    },
     { label: 'Calcar desde una foto…', icon: 'camera', onClick: () => calcarDesdeFoto() },
     { label: 'Mostrar u ocultar la foto', icon: 'eye', onClick: () => alternarFotoCalco() },
     '-',

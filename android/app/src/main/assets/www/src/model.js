@@ -126,6 +126,15 @@ export function createPlay(partial = {}) {
               releaseAt: Math.max(0, Number(p.releaseAt ?? partial.ball?.releaseAt ?? 0.9)),
             }))
         : [],
+      // Balón colocado a mano y su recorrido dibujado (lateral, toss, pase suelto).
+      anchor: normalizeBallAnchor(partial.ball?.anchor),
+      path: Array.isArray(partial.ball?.path)
+        ? partial.ball.path.slice(0, 40).map((pt) => ({
+            x: Number(pt?.x) || 0,
+            y: Number(pt?.y) || 0,
+            ...(pt?.curve ? { curve: pt.curve } : {}),
+          }))
+        : [],
     },
     meta: {
       createdAt: partial.meta?.createdAt || now,
@@ -180,6 +189,14 @@ function normalizeBall(ball) {
             toId: p.toId,
             releaseAt: Math.max(0, Number(p.releaseAt ?? 0.9)),
           }))
+      : [],
+    anchor: normalizeBallAnchor(ball?.anchor),
+    path: Array.isArray(ball?.path)
+      ? ball.path.slice(0, 40).map((pt) => ({
+          x: Number(pt?.x) || 0,
+          y: Number(pt?.y) || 0,
+          ...(pt?.curve ? { curve: pt.curve } : {}),
+        }))
       : [],
   };
 }
@@ -346,6 +363,15 @@ export function normalizePlaybook(raw) {
     .slice(0, 120);
   book.version = 1;
   return book;
+}
+
+/** Punto del balón colocado a mano, o null. */
+export function normalizeBallAnchor(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const x = Number(raw.x);
+  const y = Number(raw.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return { x, y };
 }
 
 /**
