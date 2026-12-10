@@ -98,19 +98,41 @@ export async function openCatalogEditor({ store, onEdit, onWristband, onClose, o
       }
     },
     onAddMany: (lista) => {
+      // No dupliques: si ya tienes una jugada con ese nombre, se salta.
+      const norm = (s) => String(s || '').trim().toLowerCase();
+      const existentes = new Set(store.getPlaybook().plays.map((p) => norm(p.name)));
       const creadas = [];
+      let repetidas = 0;
       for (const item of lista) {
+        if (existentes.has(norm(item.name))) {
+          repetidas += 1;
+          continue;
+        }
         const creada = addToBook(item);
-        if (creada) creadas.push(creada);
+        if (creada) {
+          creadas.push(creada);
+          existentes.add(norm(creada.name));
+        }
       }
       if (creadas.length) onAdded?.(creadas[creadas.length - 1]);
-      return creadas.length;
+      return { creadas: creadas.length, repetidas };
     },
     onFolderMany: (lista, anchor) => {
+      // Reutiliza la jugada si ya existe en la libreta; si no, la crea.
+      const norm = (s) => String(s || '').trim().toLowerCase();
+      const porNombre = new Map(store.getPlaybook().plays.map((p) => [norm(p.name), p.id]));
       const ids = [];
       for (const item of lista) {
+        const ya = porNombre.get(norm(item.name));
+        if (ya) {
+          ids.push(ya);
+          continue;
+        }
         const creada = addToBook(item);
-        if (creada) ids.push(creada.id);
+        if (creada) {
+          ids.push(creada.id);
+          porNombre.set(norm(creada.name), creada.id);
+        }
       }
       if (!ids.length) return;
       import('./folder-picker.js').then(({ openFolderMenu }) =>

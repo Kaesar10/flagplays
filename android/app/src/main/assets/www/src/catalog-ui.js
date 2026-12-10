@@ -109,6 +109,7 @@ export function createCatalogEditor(options = {}) {
   let filters = createEmptyFilters(facets);
   let filtered = filterCatalog(filters, items);
   const marcadas = new Set(); // cid de las jugadas marcadas para el lote
+  let enLibreta = new Set(); // nombres normalizados que ya existen en la libreta
   const batchEl = h('div', { class: 'cat-batch', hidden: true });
   let selectedCid = null;
   let panel = 'results';
@@ -422,19 +423,27 @@ export function createCatalogEditor(options = {}) {
         onclick: () => {
           const lista = itemsMarcados();
           if (!lista.length) return;
-          const creadas = onAddMany?.(lista);
+          const res = onAddMany?.(lista) || { creadas: 0, repetidas: 0 };
           limpiarMarcas();
-          if (creadas) toast(`${
-            typeof creadas === 'number' ? creadas : lista.length
-          } jugada${(typeof creadas === 'number' ? creadas : lista.length) === 1 ? '' : 's'} añadida${
-            (typeof creadas === 'number' ? creadas : lista.length) === 1 ? '' : 's'
-          } a tu libreta`, 'ok', 2200);
+          refrescarEnLibreta();
+          renderGrid();
+          const partes = [];
+          if (res.creadas) partes.push(`${res.creadas} añadida${res.creadas === 1 ? '' : 's'}`);
+          if (res.repetidas) partes.push(`${res.repetidas} ya estaban en tu libreta`);
+          toast(partes.length ? partes.join(' · ') : 'No había nada que añadir', res.creadas ? 'ok' : 'info', 2600);
         },
       })
     );
   }
 
+  /** Nombres (normalizados) de las jugadas que ya están en tu libreta. */
+  function refrescarEnLibreta() {
+    const nombres = store?.getPlaybook?.()?.plays?.map((p) => String(p.name || '').trim().toLowerCase()) || [];
+    enLibreta = new Set(nombres);
+  }
+
   function renderGrid() {
+    refrescarEnLibreta();
     gridScrollTop = gridEl.scrollTop;
     if (!filtered.length) {
       gridEl.replaceChildren(
@@ -507,6 +516,9 @@ export function createCatalogEditor(options = {}) {
         },
       }),
       h('span', { class: 'cat-thumb', html: playThumbSVG(item) }),
+      enLibreta.has(String(item.name || '').trim().toLowerCase())
+        ? h('span', { class: 'cat-in-book', text: 'En tu libreta' })
+        : null,
       h(
         'span',
         { class: 'cat-card-body' },
