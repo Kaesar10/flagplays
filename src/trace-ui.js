@@ -420,3 +420,126 @@ export function abrirCalco() {
     pintarArchivo();
   });
 }
+
+/**
+ * Pide las 4 esquinas del campo en una imagen, sin más pasos.
+ * Se usa en la importación por lotes: cada foto se puede enderezar antes.
+ * @param {HTMLImageElement} img
+ * @param {{titulo?:string, permitirOmitir?:boolean}} opts
+ * @returns {Promise<{esquinas:{x:number,y:number}[], usarBorde:boolean}|null>} null si se omite
+ */
+export function pedirEsquinas(img, opts = {}) {
+  return new Promise((resolve) => {
+    let esquinas = [];
+    const tam = fitSize(img.naturalWidth || img.width, img.naturalHeight || img.height, MAX_VISTA);
+    const lienzo = h('canvas', { class: 'tr-canvas', width: String(tam.w), height: String(tam.h) });
+    lienzo.getContext('2d').drawImage(img, 0, 0, tam.w, tam.h);
+    const capa = h('div', { class: 'tr-pins-layer' });
+    const estado = h('span', { class: 'tr-pins', text: '0 de 4' });
+    const marco = h('div', { class: 'tr-stage' }, lienzo, capa);
+    let cerrado = false;
+
+    const terminar = (valor, close) => {
+      if (cerrado) return;
+      cerrado = true;
+      close?.();
+      resolve(valor);
+    };
+
+    const repintar = () => {
+      capa.replaceChildren();
+      esquinas.forEach((p, i) => {
+        const pin = h('span', {
+          class: 'tr-pin',
+          style: `left:${(p.x / tam.w) * 100}%;top:${(p.y / tam.h) * 100}%`,
+          text: String(i + 1),
+        });
+        capa.append(pin);
+      });
+      estado.textContent =
+        esquinas.length === 4 ? 'Listo: pulsa «Continuar»' : `${esquinas.length} de 4`;
+    };
+
+    let cerrando = null;
+    marco.addEventListener('pointerdown', (evt) => {
+      if (esquinas.length >= 4) return;
+      const r = lienzo.getBoundingClientRect();
+      esquinas.push({
+        x: ((evt.clientX - r.left) / r.width) * tam.w,
+        y: ((evt.clientY - r.top) / r.height) * tam.h,
+      });
+      repintar();
+    });
+
+    modal({
+      title: opts.titulo || 'Ajustar el campo de la foto',
+      size: 'lg',
+      body: h(
+        'div',
+        { class: 'tr' },
+        h(
+          'div',
+          { class: 'tr-guide' },
+          h('b', { text: 'Si la foto viene torcida, marca las 4 esquinas del campo' }),
+          h('span', { text: '1 arriba-izquierda · 2 arriba-derecha · 3 abajo-derecha · 4 abajo-izquierda' }),
+          estado
+        ),
+        marco,
+        h(
+          'div',
+          { class: 'tr-tools' },
+          h('button', {
+            class: 'btn sm',
+            type: 'button',
+            html: `${icon('undo', { size: 13 })}<span>Deshacer esquina</span>`,
+            onclick: () => {
+              esquinas.pop();
+              repintar();
+            },
+          })
+        )
+      ),
+      actions: [
+        ...(opts.permitirOmitir
+          ? [{ label: 'Omitir esta imagen', variant: 'ghost', onClick: (close) => terminar(null, close) }]
+          : []),
+        {
+          label: 'Usar el borde tal cual',
+          variant: 'ghost',
+          onClick: (close) =>
+            terminar(
+              {
+                esquinas: esquinasDeBorde(img.naturalWidth || img.width, img.naturalHeight || img.height),
+                usarBorde: true,
+              },
+              close
+            ),
+        },
+        {
+          label: 'Continuar',
+          variant: 'primary',
+          onClick: (close) => {
+            if (esquinas.length !== 4) return toast('Marca las 4 esquinas o pulsa «Usar el borde tal cual»', 'error');
+            const orden = orderCorners(esquinas);
+            if (!orden || quadArea(orden) < 1500) return toast('Esas esquinas no forman el campo', 'error');
+            terminar({ esquinas: orden, usarBorde: false }, close);
+          },
+        },
+      ],
+    });
+    cerrando = null;
+    repintar();
+  });
+}
+
+/** Esquinas por defecto: el borde de la imagen con un pequeño margen. */
+export function esquinasDeBorde(ancho, alto, margen = 0.02) {
+  const mx = ancho * margen;
+  const my = alto * margen;
+  return [
+    { x: mx, y: my },
+    { x: ancho - mx, y: my },
+    { x: ancho - mx, y: alto - my },
+    { x: mx, y: alto - my },
+  ];
+}

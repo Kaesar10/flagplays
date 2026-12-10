@@ -104,3 +104,53 @@ export function fitSize(w, h, max) {
   const escala = max / lado;
   return { w: Math.round(w * escala), h: Math.round(h * escala), escala };
 }
+
+/** Chaikin: corta las esquinas para convertir un trazo en una curva suave. */
+export function suavizarCamino(puntos, iteraciones = 2) {
+  let actual = puntos.map((p) => ({ x: p.x, y: p.y }));
+  for (let it = 0; it < iteraciones && actual.length >= 3; it += 1) {
+    const siguiente = [actual[0]];
+    for (let i = 0; i < actual.length - 1; i += 1) {
+      const a = actual[i];
+      const b = actual[i + 1];
+      siguiente.push(
+        { x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 },
+        { x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 }
+      );
+    }
+    siguiente.push(actual[actual.length - 1]);
+    actual = siguiente;
+  }
+  return actual;
+}
+
+/**
+ * Marca los puntos intermedios como curva suave (lo entiende el renderer).
+ * Los trazos de dos puntos siguen rectos: una ruta recta no debe curvarse.
+ */
+export function marcarCurvaSuave(puntos) {
+  if (!Array.isArray(puntos) || puntos.length < 3) return puntos;
+  return puntos.map((p, i) =>
+    i > 0 && i < puntos.length - 1 ? { ...p, curve: 'smooth' } : { ...p }
+  );
+}
+
+/**
+ * Prepara un trazo detectado para usarlo como ruta: suaviza las esquinas y
+ * marca la curva. Devuelve puntos con coordenadas redondeadas a media yarda.
+ */
+export function trazoARuta(puntos, { redondeo = 0.5, suavizado = 1 } = {}) {
+  if (!Array.isArray(puntos) || puntos.length < 2) return puntos;
+  const suave = puntos.length >= 3 ? suavizarCamino(puntos, suavizado) : puntos.map((p) => ({ ...p }));
+  const paso = redondeo || 0.5;
+  const red = (v) => Math.round(v / paso) * paso;
+  const limpios = [];
+  for (const p of suave) {
+    const q = { x: red(p.x), y: red(p.y) };
+    const previo = limpios[limpios.length - 1];
+    if (previo && Math.hypot(q.x - previo.x, q.y - previo.y) < paso * 0.75) continue;
+    limpios.push(q);
+  }
+  if (limpios.length < 2) return puntos.map((p) => ({ x: red(p.x), y: red(p.y) }));
+  return marcarCurvaSuave(limpios);
+}

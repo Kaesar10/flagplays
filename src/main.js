@@ -32,6 +32,7 @@ import { openLegalDialog } from './legal-ui.js';
 import { abrirCalco } from './trace-ui.js';
 import { importarJugadasDeImagenes } from './trace-import.js';
 import { puntosAYardas } from './trace-detect.js';
+import { trazoARuta } from './trace-math.js';
 import { fieldRectPx } from './renderer.js';
 import { pxToField } from './field.js';
 import { mountMobileUI, isMobileSheetOpen, closeMobileSheet, closeMobileTools } from './mobile-ui.js';
@@ -840,12 +841,8 @@ async function calcarDesdeFoto() {
             }
             if (!mejor) continue;
             const r2 = (v) => Math.round(v * 2) / 2;
-            const camino = [{ ...mejor.pos }];
-            for (const pt of yardas.slice(1)) {
-              const previo = camino[camino.length - 1];
-              if (Math.hypot(pt.x - previo.x, pt.y - previo.y) < 0.4) continue;
-              camino.push({ x: r2(pt.x), y: r2(pt.y) });
-            }
+            const curva = trazoARuta(yardas.slice(1), { redondeo: 0.5, suavizado: 1 });
+            const camino = [{ ...mejor.pos }, ...curva];
             if (camino.length < 2) continue;
             store.actions.updatePlayer(mejor.id, { path: camino, pathType: 'route' });
             rutasAplicadas += 1;

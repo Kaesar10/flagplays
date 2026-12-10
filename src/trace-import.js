@@ -5,8 +5,9 @@
 // la imagen y crea una jugada por cada una con sus jugadores y rutas.
 import { h, escapeHTML, modal, toast } from './ui.js';
 import { icon } from './icons.js';
-import { cargarImagen, deformarConCanvas, SALIDA_ANCHO, SALIDA_ALTO } from './trace-ui.js';
+import { cargarImagen, deformarConCanvas, pedirEsquinas, SALIDA_ANCHO, SALIDA_ALTO } from './trace-ui.js';
 import { detectarFichas, detectarRutas } from './trace-detect.js';
+import { trazoARuta } from './trace-math.js';
 import { makeView, pxToField } from './field.js';
 import { fieldRectPx } from './renderer.js';
 
@@ -61,8 +62,11 @@ export function normalizadaAYardas(nx, ny, view) {
  * Analiza una imagen ya cargada y devuelve jugadores y rutas en yardas.
  * @returns {{jugadores:{pos:{x:number,y:number}}[], rutas:{path:{x:number,y:number}[]}[], dataUrl:string}}
  */
-export function analizarImagen(img, field) {
-  const esquinas = esquinasDeBorde(img.naturalWidth || img.width, img.naturalHeight || img.height);
+export function analizarImagen(img, field, esquinasElegidas) {
+  const esquinas =
+    Array.isArray(esquinasElegidas) && esquinasElegidas.length === 4
+      ? esquinasElegidas
+      : esquinasDeBorde(img.naturalWidth || img.width, img.naturalHeight || img.height);
   const deformada = deformarConCanvas(img, esquinas);
   const ctx = deformada.canvas.getContext('2d');
   const pixeles = ctx.getImageData(0, 0, deformada.canvas.width, deformada.canvas.height);
@@ -79,7 +83,7 @@ export function analizarImagen(img, field) {
     // descarta lo que cae fuera del campo (bordes, marcas, ruido)
     if (Math.abs(pos.x) > field.width / 2 + 2) continue;
     if (pos.y < -6 || pos.y > field.depth + field.ez + 2) continue;
-    jugadores.push({ pos, original: f });
+    jugadores.push({ pos, original: f, team: 'offense', role: 'wr', label: null });
   }
 
   // Las rutas se detectan sobre la imagen sin las fichas; luego se asignan al
@@ -101,17 +105,20 @@ export function analizarImagen(img, field) {
       }
     });
     if (mejor < 0) continue;
-    const path = [jugadores[mejor].pos];
-    for (const pt of puntos.slice(1)) {
-      const previo = path[path.length - 1];
-      if (Math.hypot(pt.x - previo.x, pt.y - previo.y) < 0.4) continue;
-      path.push(pt);
-    }
+    // Suaviza las esquinas y marca la curva para que el renderer la dibuje suave.
+    const curva = trazoARuta(puntos.slice(1), { redondeo: 0.5, suavizado: 1 });
+    const path = [jugadores[mejor].pos, ...curva];
     if (path.length < 2) continue;
     rutas.push({ jugador: mejor, path });
   }
 
-  return { jugadores: jugadores.map((j) => ({ pos: j.pos })), rutas, dataUrl: deformada.dataUrl, ancho: SALIDA_ANCHO, alto: SALIDA_ALTO };
+  return {
+    jugadores: jugadores.map((j) => ({ pos: j.pos, team: j.team, role: j.role, label: j.label, etiqueta: j.etiqueta })),
+    rutas,
+    dataUrl: deformada.dataUrl,
+    ancho: SALIDA_ANCHO,
+    alto: SALIDA_ALTO,
+  };
 }
 
 /**
@@ -164,6 +171,8 @@ async function procesar(store, files, onDone) {
   let fallos = 0;
   let jugadoresTotal = 0;
   let rutasTotal = 0;
+  let omitidas = 0;
+  let preguntarEsquinas = true; // se puede desactivar para el resto
 
   for (const file of files) {
     const fila = filas.get(file.name);
@@ -176,12 +185,35 @@ async function procesar(store, files, onDone) {
     await new Promise((r) => setTimeout(r, 16));
     try {
       const { img } = await cargarImagen(file);
+      let esquinas = null;
+      if (preguntarEsquinas) {
+        const eleccion = await pedirEsquinas(img, {
+          titulo: `Ajustar el campo · ${file.name}`,
+          permitirOmitir: true,
+        });
+        if (eleccion === null) {
+          omitidas += 1;
+          if (estado) {
+            estado.textContent = 'Omitida';
+            estado.className = 'ti-state';
+          }
+          continue;
+        }
+        esquinas = eleccion.esquinas;
+        // si acepta el borde de la primera, no volvemos a preguntar
+        if (eleccion.usarBorde) preguntarEsquinas = false;
+      }
       const nombre = nombreDesdeArchivo(file.name);
       const play = store.actions.addPlay('offense', { name: nombre });
-      const analisis = analizarImagen(img, play.field);
+      const analisis = analizarImagen(img, play.field, esquinas);
 
       for (const j of analisis.jugadores) {
-        store.actions.addPlayer({ team: 'offense', pos: j.pos });
+        store.actions.addPlayer({
+          team: j.team || 'offense',
+          role: j.role || 'wr',
+          ...(j.label ? { label: j.label } : {}),
+          pos: j.pos,
+        });
       }
       const creados = store.getPlay()?.players || [];
       for (const ruta of analisis.rutas) {
@@ -218,7 +250,7 @@ async function procesar(store, files, onDone) {
 
   resumen.textContent = `${ok} jugada${ok === 1 ? '' : 's'} creada${ok === 1 ? '' : 's'}${
     fallos ? `, ${fallos} con error` : ''
-  } · ${jugadoresTotal} jugadores · ${rutasTotal} rutas`;
+  }${omitidas ? `, ${omitidas} omitida${omitidas === 1 ? '' : 's'}` : ''} · ${jugadoresTotal} jugadores · ${rutasTotal} rutas`;
   toast(
     ok
       ? `${ok} jugada${ok === 1 ? '' : 'es'} importada${ok === 1 ? '' : 's'}`
