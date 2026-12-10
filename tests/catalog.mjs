@@ -8,6 +8,7 @@ import {
   catalogSummary,
   filterCatalog,
   normalizeText,
+  libraryAsCatalogItems,
 } from '../src/catalog.js';
 import { CATALOG_PLAYS, CATALOG_FORMATIONS } from '../src/catalog-data.js';
 
@@ -57,9 +58,12 @@ ok(b.players[0].pos.x !== 999, 'las jugadas construidas son independientes');
 
 // ---------- facetas ----------
 const facets = catalogFacets();
-ok(facets.length === 7, 'hay siete grupos de filtros');
-ok(facets.map((f) => f.id).join(',') === 'kind,depth,side,vs,zone,formation,concept', 'los grupos son los esperados');
-ok(!facets.some((f) => f.id === 'source'), 'ya no hay filtro por origen (club/sub15)');
+ok(facets.length === 8, 'hay ocho grupos de filtros (incluye Origen)');
+ok(
+  facets.map((f) => f.id).join(',') === 'origen,kind,depth,side,vs,zone,formation,concept',
+  'los grupos son los esperados'
+);
+ok(facets.find((f) => f.id === 'origen').values.join(',') === 'Ejemplo,Mía', 'el origen separa ejemplo y mías');
 ok(facets.every((f) => f.label && f.values && f.values.length), 'cada grupo tiene etiqueta y valores');
 ok(facets.find((f) => f.id === 'formation').values.includes('Slot derecha'), 'la formación aparece como valor');
 
@@ -103,3 +107,26 @@ ok(res.originalName === 'ANTONI', 'el resumen conserva el nombre original');
 ok(Array.isArray(res.vs) && Array.isArray(res.concept), 'el resumen trae listas');
 
 console.log(`OK: ${n} comprobaciones del catálogo (tests/catalog.mjs).`);
+
+// ---------- inventario completo: catálogo = plantillas + mis jugadas ----------
+prueba_inventario();
+function prueba_inventario() {
+  const mias = [
+    { id: 'p1', name: 'Mi jugada', formation: 'Slot derecha', category: 'Pase', tags: ['zona', 'flat'] },
+    { id: 'p2', name: 'Otra mía', formation: 'Trips', category: 'Carrera', tags: [] },
+  ];
+  const entradas = libraryAsCatalogItems(mias);
+  ok(entradas.length === 2, 'convierte mis jugadas en entradas del catálogo');
+  ok(entradas[0].cid === 'mine:p1', 'el identificador lleva el id de la jugada');
+  ok(entradas.every((e) => e.origen === 'Mía'), 'se marcan con origen Mía');
+  ok(entradas[0].name === 'Mi jugada', 'conserva el nombre');
+
+  const todo = [...allCatalogPlays(), ...entradas];
+  ok(todo.length === 106, 'el catálogo suma plantillas y mías');
+  const soloMias = filterCatalog({ origen: ['Mía'] }, todo);
+  ok(soloMias.length === 2, 'el filtro Origen deja solo las mías');
+  const soloEjemplo = filterCatalog({ origen: ['Ejemplo'] }, todo);
+  ok(soloEjemplo.length === 104, 'el filtro Origen deja solo los ejemplos');
+}
+
+console.log(`\nCatálogo: ${n} pruebas en verde.`);

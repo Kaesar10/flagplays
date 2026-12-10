@@ -14,6 +14,7 @@ import { icon } from './icons.js';
 import { h, hasOpenModal } from './ui.js';
 import {
   allCatalogPlays,
+  libraryAsCatalogItems,
   catalogFacets,
   filterCatalog,
   catalogCounts,
@@ -103,9 +104,12 @@ export function createCatalogEditor(options = {}) {
   const store = options.store || null;
   const { onClose, onAdd, onEdit, onWristband, onFolder, onAddMany, onFolderMany } = options;
 
-  const items = allCatalogPlays();
-  const facets = catalogFacets(items);
-  const counts = catalogCounts(items);
+  let items = [
+    ...allCatalogPlays(),
+    ...libraryAsCatalogItems(store?.getPlaybook?.()?.plays || []),
+  ];
+  let facets = catalogFacets(items);
+  let counts = catalogCounts(items);
   let filters = createEmptyFilters(facets);
   let filtered = filterCatalog(filters, items);
   const marcadas = new Set(); // cid de las jugadas marcadas para el lote
@@ -558,23 +562,40 @@ export function createCatalogEditor(options = {}) {
     for (const value of summary.vs || []) pushTag(`vs ${value}`, 'cat-tag-vs');
     for (const value of summary.concept || []) pushTag(value, 'cat-tag-soft');
 
+    const esMia = item.origen === 'Mía';
     const actions = h(
       'div',
       { class: 'cat-actions' },
-      h('button', {
-        class: 'btn primary cat-action cat-action-add',
-        type: 'button',
-        'aria-label': `Añadir ${item.name} a mi libreta`,
-        html: `${icon('plus', { size: 14 })}<span>Añadir a mi libreta</span>`,
-        onclick: () => runAction(onAdd, item),
-      }),
-      h('button', {
-        class: 'btn cat-action cat-action-edit',
-        type: 'button',
-        'aria-label': `Añadir ${item.name} y editar`,
-        html: `${icon('pen', { size: 13 })}<span>Añadir y editar</span>`,
-        onclick: () => runAction(onEdit, item),
-      }),
+      esMia
+        ? h('button', {
+            class: 'btn primary cat-action cat-action-open',
+            type: 'button',
+            'aria-label': `Abrir ${item.name} en Jugadas`,
+            html: `${icon('cursor', { size: 14 })}<span>Abrir en Jugadas</span>`,
+            onclick: () => runAction((it) => onOpen?.(it.play), item),
+          })
+        : h('button', {
+            class: 'btn primary cat-action cat-action-add',
+            type: 'button',
+            'aria-label': `Añadir ${item.name} a mi libreta`,
+            html: `${icon('plus', { size: 14 })}<span>Añadir a mi libreta</span>`,
+            onclick: () => runAction(onAdd, item),
+          }),
+      esMia
+        ? h('button', {
+            class: 'btn cat-action cat-action-edit',
+            type: 'button',
+            'aria-label': `Editar ${item.name}`,
+            html: `${icon('pen', { size: 13 })}<span>Editar</span>`,
+            onclick: () => runAction((it) => onOpen?.(it.play), item),
+          })
+        : h('button', {
+            class: 'btn cat-action cat-action-edit',
+            type: 'button',
+            'aria-label': `Añadir ${item.name} y editar`,
+            html: `${icon('pen', { size: 13 })}<span>Añadir y editar</span>`,
+            onclick: () => runAction(onEdit, item),
+          }),
       h('button', {
         class: 'btn cat-action cat-action-folder',
         type: 'button',
@@ -716,7 +737,19 @@ export function createCatalogEditor(options = {}) {
     container.replaceChildren();
   }
 
-  return { render, destroy, marcarTodas, limpiarMarcas, marcadas: () => [...marcadas] };
+  /** Rehace el inventario (plantillas + mis jugadas) sin cerrar el catálogo. */
+  function refrescar() {
+    items = [...allCatalogPlays(), ...libraryAsCatalogItems(store?.getPlaybook?.()?.plays || [])];
+    facets = catalogFacets(items);
+    counts = catalogCounts(items);
+    filtered = filterCatalog(filters, items);
+    renderSummary();
+    renderFacetsPreservingScroll();
+    renderGrid();
+    renderBatch();
+  }
+
+  return { render, destroy, refrescar, marcarTodas, limpiarMarcas, marcadas: () => [...marcadas] };
 }
 
 

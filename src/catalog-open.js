@@ -87,6 +87,7 @@ export async function openCatalogEditor({ store, onEdit, onWristband, onClose, o
       const created = addToBook(item);
       toast(`«${item.name}» añadida a tu libreta`, 'ok', 2000);
       if (created) onAdded?.(created);
+      editor?.refrescar?.();
     },
     onEdit: (item) => {
       const created = addToBook(item);
@@ -96,6 +97,12 @@ export async function openCatalogEditor({ store, onEdit, onWristband, onClose, o
         toast(`«${item.name}» añadida y abierta para editar`, 'ok', 2400);
         onEdit?.(created);
       }
+    },
+    onOpen: (play) => {
+      if (!play) return;
+      close();
+      store.selectPlay?.(play.id);
+      onEdit?.(play);
     },
     onAddMany: (lista) => {
       // No dupliques: si ya tienes una jugada con ese nombre, se salta.
@@ -115,6 +122,7 @@ export async function openCatalogEditor({ store, onEdit, onWristband, onClose, o
         }
       }
       if (creadas.length) onAdded?.(creadas[creadas.length - 1]);
+      editor?.refrescar?.();
       return { creadas: creadas.length, repetidas };
     },
     onFolderMany: (lista, anchor) => {
@@ -140,6 +148,13 @@ export async function openCatalogEditor({ store, onEdit, onWristband, onClose, o
       );
     },
     onFolder: (item, anchor) => {
+      if (item.origen === 'Mía' && item.play) {
+        onAdded?.(item.play);
+        import('./folder-picker.js').then(({ openFolderMenu }) =>
+          openFolderMenu({ store, playIds: [item.play.id], anchor })
+        );
+        return;
+      }
       const created = addToBook(item);
       if (!created) return;
       toast(`«${item.name}» añadida a tu libreta`, 'ok', 1800);

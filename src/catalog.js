@@ -308,6 +308,7 @@ export function allCatalogPlays() {
 
 /** Valor de un campo del catálogo (sirve tanto para entradas como para jugadas). */
 function fieldOf(item, key) {
+  if (key === 'origen') return item.origen || 'Ejemplo';
   if (key === 'formation') {
     return item.formationLabel || (item.catalog ? item.catalog.formation : item.formation);
   }
@@ -315,10 +316,42 @@ function fieldOf(item, key) {
   return item[key];
 }
 
+/**
+ * Convierte las jugadas de tu libreta en entradas del catálogo.
+ * Así el catálogo es el inventario completo: plantillas + tus jugadas.
+ */
+export function libraryAsCatalogItems(plays = []) {
+  return (plays || []).map((play) => {
+    const formation = play.formation || '';
+    return {
+      cid: `mine:${play.id}`,
+      id: play.id,
+      origen: 'Mía',
+      name: play.name,
+      originalName: '',
+      play,
+      formationLabel: formation,
+      formationShort: formation,
+      catalog: {
+        kind: play.category || '',
+        depth: '',
+        side: '',
+        vs: (play.tags || []).filter((t) => /^(hombre|zona)$/i.test(t)),
+        zone: '',
+        concept: (play.tags || []).filter((t) => !/^(hombre|zona|catálogo)$/i.test(t)),
+      },
+      when: play.notes || '',
+      creadaPorMi: true,
+      enLibreta: true,
+    };
+  });
+}
+
 /** Facetas de filtrado con sus valores posibles. */
 export function catalogFacets(items = allCatalogPlays()) {
   const uniq = (values) => [...new Set(values.flat().filter(Boolean))];
   return [
+    { id: 'origen', label: 'Origen', values: ['Ejemplo', 'Mía'] },
     { id: 'kind', label: 'Tipo', values: ['Pase', 'Carrera', 'Engaño'] },
     { id: 'depth', label: 'Distancia', values: ['Corta', 'Media', 'Profunda'] },
     { id: 'side', label: 'Zona que ataca', values: ['Izquierda', 'Centro', 'Derecha', 'Ambos lados'] },
@@ -393,6 +426,7 @@ export function catalogSummary(item) {
     originalName: item.originalName || '',
     formationShort: item.formationShort || '',
     formation: item.formationLabel,
+    origen: item.origen || 'Ejemplo',
     kind: fieldOf(item, 'kind'),
     depth: fieldOf(item, 'depth'),
     side: fieldOf(item, 'side'),
