@@ -439,6 +439,20 @@ export const DEFENSES = [
 // ---------------------------------------------------------------------------
 const OFFENSE_FORMATIONS = [
   {
+    id: 'formacion-base',
+    name: 'Formación base',
+    type: 'offense',
+    format: 5,
+    desc: 'X abierto a la izquierda (verde), Y cerrado (rojo), Z abierto a la derecha (azul) y center amarillo.',
+    players: [
+      { label: 'QB', role: 'qb', x: 0, y: -4.5, color: null },
+      { label: 'C', role: 'c', x: 0, y: -0.8, color: '#ffd23f' },
+      { label: 'X', role: 'wr', x: -12, y: 0.5, color: '#4ade80' },
+      { label: 'Y', role: 'wr', x: -4, y: 0.8, color: '#ef4444' },
+      { label: 'Z', role: 'wr', x: 11, y: 1, color: '#3b82f6' },
+    ],
+  },
+  {
     id: 'spread-5',
     name: 'Spread 5v5',
     type: 'offense',

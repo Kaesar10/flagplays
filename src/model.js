@@ -151,6 +151,32 @@ export function createPlay(partial = {}) {
 }
 
 /** Jugada de prueba vacía: 5 jugadores de ofensiva en formación básica. */
+export const COLORES_FORMACION_BASE = {
+  X: '#4ade80', // verde
+  Y: '#ef4444', // rojo (receptor cerrado)
+  Z: '#3b82f6', // azul (receptor abierto a la derecha)
+  C: '#ffd23f', // amarillo
+};
+
+/**
+ * Formación base: la que trae toda jugada nueva.
+ * X abierto a la izquierda (verde), Y cerrado (rojo), Z abierto a la derecha
+ * (azul) y el center amarillo. El QB va con su color normal.
+ */
+export function jugadoresFormacionBase(type = 'offense') {
+  if (type === 'defense') return null;
+  const color = (label) => ({ style: { color: COLORES_FORMACION_BASE[label] } });
+  return [
+    createPlayer({ team: 'offense', role: 'qb', label: 'QB', number: '1', pos: { x: 0, y: -4.5 } }),
+    createPlayer({ team: 'offense', role: 'c', label: 'C', number: '2', pos: { x: 0, y: -0.8 }, ...color('C') }),
+    createPlayer({ team: 'offense', role: 'wr', label: 'X', number: '3', pos: { x: -12, y: 0.5 }, ...color('X') }),
+    createPlayer({ team: 'offense', role: 'wr', label: 'Y', number: '4', pos: { x: -4, y: 0.8 }, ...color('Y') }),
+    createPlayer({ team: 'offense', role: 'wr', label: 'Z', number: '5', pos: { x: 11, y: 1 }, ...color('Z') }),
+  ];
+}
+
+export const NOMBRE_FORMACION_BASE = 'Formación base';
+
 export function blankPlay(type = 'offense') {
   const field = defaultField(5);
   if (type === 'defense') {
@@ -170,14 +196,9 @@ export function blankPlay(type = 'offense') {
   return createPlay({
     name: 'Jugada nueva',
     type: 'offense',
+    formation: NOMBRE_FORMACION_BASE,
     field,
-    players: [
-      createPlayer({ team: 'offense', role: 'qb', label: 'QB', number: '1', pos: { x: 0, y: -4 } }),
-      createPlayer({ team: 'offense', role: 'c', label: 'C', number: '2', pos: { x: 0, y: -1 } }),
-      createPlayer({ team: 'offense', role: 'wr', label: 'X', number: '3', pos: { x: -14, y: 0 } }),
-      createPlayer({ team: 'offense', role: 'wr', label: 'Y', number: '4', pos: { x: 10, y: 0 } }),
-      createPlayer({ team: 'offense', role: 'rb', label: 'R', number: '5', pos: { x: 5, y: -2 } }),
-    ],
+    players: jugadoresFormacionBase('offense'),
   });
 }
 

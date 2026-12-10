@@ -28,3 +28,6 @@ windows/www/
 android/build/
 android/app/build/
 android/.gradle/
+
+# Servidor de pagos: puede contener claves, no se sube
+server/

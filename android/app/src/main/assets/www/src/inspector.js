@@ -1,5 +1,5 @@
 // Inspector: propiedades de la jugada, de los jugadores y de las rutas.
-import { ROLES, P_CATEGORIES, validatePlay, countByTeam } from './model.js';
+import { ROLES, P_CATEGORIES, validatePlay, countByTeam, compactStyle } from './model.js';
 import { FORMATS } from './field.js';
 import { computePlayDuration } from './renderer.js';
 import {
@@ -227,9 +227,18 @@ export function createInspector({ root, store, presets, actions }) {
       const next = p.players.filter((x) => x.team === 'defense');
       for (const spec of formation.players) {
         const old = existing.get(spec.label) || [...existing.values()].find((e) => !used.has(e.id) && e.role === spec.role);
+        const estilo = spec.color
+          ? { ...(old?.style || {}), color: spec.color }
+          : old?.style;
         if (old) {
           used.add(old.id);
-          next.push({ ...old, pos: { x: spec.x, y: spec.y }, role: spec.role, label: spec.label });
+          next.push({
+            ...old,
+            pos: { x: spec.x, y: spec.y },
+            role: spec.role,
+            label: spec.label,
+            style: compactStyle(estilo),
+          });
         } else {
           next.push({
             id: `p_${Math.random().toString(36).slice(2, 9)}`,
@@ -241,6 +250,7 @@ export function createInspector({ root, store, presets, actions }) {
             path: null,
             pathType: 'route',
             assignment: null,
+            style: compactStyle(spec.color ? { color: spec.color } : null),
           });
         }
       }
