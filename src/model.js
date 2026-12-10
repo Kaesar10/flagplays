@@ -100,6 +100,8 @@ export function createPlay(partial = {}) {
   const format = partial.format || 7;
   return {
     id: partial.id || uid('play'),
+    // Una jugada puede existir en el catálogo sin estar en la libreta.
+    inLibrary: partial.inLibrary !== false,
     name: partial.name || 'Jugada sin nombre',
     type: partial.type === 'defense' ? 'defense' : 'offense',
     formation: partial.formation || '',

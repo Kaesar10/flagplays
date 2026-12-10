@@ -520,7 +520,11 @@ export function createCatalogEditor(options = {}) {
         },
       }),
       h('span', { class: 'cat-thumb', html: playThumbSVG(item) }),
-      enLibreta.has(String(item.name || '').trim().toLowerCase())
+      item.origen === 'Mía'
+        ? item.enLibreta
+          ? h('span', { class: 'cat-in-book', text: 'En tu libreta' })
+          : h('span', { class: 'cat-in-book is-out', text: 'Fuera de la libreta' })
+        : enLibreta.has(String(item.name || '').trim().toLowerCase())
         ? h('span', { class: 'cat-in-book', text: 'En tu libreta' })
         : null,
       h(
@@ -563,10 +567,11 @@ export function createCatalogEditor(options = {}) {
     for (const value of summary.concept || []) pushTag(value, 'cat-tag-soft');
 
     const esMia = item.origen === 'Mía';
+    const dentro = esMia ? item.enLibreta !== false : true;
     const actions = h(
       'div',
       { class: 'cat-actions' },
-      esMia
+      esMia && dentro
         ? h('button', {
             class: 'btn primary cat-action cat-action-open',
             type: 'button',

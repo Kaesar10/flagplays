@@ -342,7 +342,7 @@ export function libraryAsCatalogItems(plays = []) {
       },
       when: play.notes || '',
       creadaPorMi: true,
-      enLibreta: true,
+      enLibreta: play.inLibrary !== false,
     };
   });
 }

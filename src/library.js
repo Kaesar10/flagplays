@@ -142,7 +142,7 @@ let folderBar = null; // barra de carpetas (se crea en buildShell)
       { label: 'Exportar PNG', icon: 'camera', onClick: () => actions.onExportPNG?.(play) },
       { label: 'Enlace para compartir', icon: 'link', onClick: () => actions.onShare?.(play) },
       '-',
-      { label: 'Eliminar', icon: 'trash', danger: true, onClick: () => remove(play) },
+      { label: 'Quitar o borrar…', icon: 'trash', danger: true, onClick: (e) => remove(play, e.currentTarget) },
     ]);
   }
 
@@ -159,19 +159,44 @@ let folderBar = null; // barra de carpetas (se crea en buildShell)
   }
 
   function move(play, delta) {
-    const idx = store.getPlaybook().plays.findIndex((p) => p.id === play.id);
-    if (idx < 0) return;
-    store.actions.reorderPlay(play.id, idx + delta);
+    const libres = store.getLibraryPlays ? store.getLibraryPlays() : store.getPlaybook().plays;
+    const i = libres.findIndex((p) => p.id === play.id);
+    if (i < 0) return;
+    const vecino = libres[i + delta];
+    if (!vecino) return;
+    const destino = store.getPlaybook().plays.findIndex((p) => p.id === vecino.id);
+    if (destino < 0) return;
+    store.actions.reorderPlay(play.id, destino);
   }
 
-  async function remove(play) {
-    const ok = await confirmDialog({
-      title: 'Eliminar jugada',
-      message: `¿Eliminar «${play.name}»? Se puede deshacer con Ctrl+Z.`,
-      confirmLabel: 'Eliminar',
-    });
-    if (!ok) return;
-    store.actions.removePlay(play.id);
+  /** Quitar de la libreta (sigue en el catálogo) o borrar del catálogo. */
+  function remove(play, ancla) {
+    popupMenu(ancla || document.querySelector('.sb-head'), [
+      {
+        label: 'Quitar de la libreta',
+        icon: 'folder',
+        hint: 'Sigue en el catálogo como tuya',
+        onClick: () => {
+          store.actions.setInLibrary(play.id, false);
+          toast('Fuera de la libreta · sigue en el catálogo', 'ok', 2200);
+        },
+      },
+      {
+        label: 'Borrar del catálogo',
+        icon: 'trash',
+        danger: true,
+        hint: 'Desaparece del todo',
+        onClick: async () => {
+          const ok = await confirmDialog({
+            title: 'Borrar jugada',
+            message: `¿Borrar «${play.name}» del catálogo? Dejará de existir. Puedes deshacer con Ctrl+Z.`,
+            confirmLabel: 'Borrar',
+          });
+          if (!ok) return;
+          store.actions.removePlay(play.id);
+        },
+      },
+    ]);
   }
 
   /** Barra de carpetas de la libreta: filtra al pulsar y acepta jugadas arrastradas. */
@@ -230,8 +255,10 @@ let folderBar = null; // barra de carpetas (se crea en buildShell)
   function renderList() {
     if (!shellBuilt) return;
     const book = store.getPlaybook();
+    const enLibreta = store.getLibraryPlays ? store.getLibraryPlays() : book.plays;
     const carpetaActiva = filterFolder ? store.getFolder(filterFolder) : null;
-    const plays = book.plays.filter((p) => {
+    const plays = enLibreta.filter((p) => {
+      if (p.inLibrary === false) return false;
       if (filter !== 'all' && p.type !== filter) return false;
       if (carpetaActiva && !carpetaActiva.playIds.includes(p.id)) return false;
       if (!query) return true;
@@ -239,14 +266,14 @@ let folderBar = null; // barra de carpetas (se crea en buildShell)
       return hay.includes(query);
     });
     // El contador da un pequeño salto cuando cambia (micro-interacción).
-    const nuevoTotal = String(book.plays.length);
+    const nuevoTotal = String(enLibreta.length);
     if (els.count.textContent !== nuevoTotal) {
       els.count.textContent = nuevoTotal;
       els.count.classList.remove('is-bump');
       void els.count.offsetWidth;
       els.count.classList.add('is-bump');
     }
-    els.total.textContent = `${book.plays.length} jugada${book.plays.length === 1 ? '' : 's'} · guardado local`;
+    els.total.textContent = `${enLibreta.length} jugada${enLibreta.length === 1 ? '' : 's'} · guardado local`;
     renderFolders();
     els.list.innerHTML = '';
 

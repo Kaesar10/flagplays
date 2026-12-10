@@ -56,7 +56,7 @@ function crearTira() {
 
 function pintarTira() {
   if (!stripEl || !storeRef) return;
-  const plays = storeRef.getPlaybook().plays || [];
+  const plays = (storeRef.getLibraryPlays ? storeRef.getLibraryPlays() : storeRef.getPlaybook().plays) || [];
   const actual = storeRef.getPlay();
   const activo = actual ? actual.id : null;
   stripEl.replaceChildren();

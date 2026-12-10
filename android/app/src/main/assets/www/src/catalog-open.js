@@ -84,6 +84,14 @@ export async function openCatalogEditor({ store, onEdit, onWristband, onClose, o
     store,
     onClose: close,
     onAdd: (item) => {
+      // Una jugada mía que está fuera de la libreta vuelve a ella.
+      if (item.origen === 'Mía' && item.play) {
+        store.actions.setInLibrary(item.play.id, true);
+        toast(`«${item.name}» vuelve a tu libreta`, 'ok', 2000);
+        onAdded?.(item.play);
+        editor?.refrescar?.();
+        return;
+      }
       const created = addToBook(item);
       toast(`«${item.name}» añadida a tu libreta`, 'ok', 2000);
       if (created) onAdded?.(created);
@@ -111,6 +119,15 @@ export async function openCatalogEditor({ store, onEdit, onWristband, onClose, o
       const creadas = [];
       let repetidas = 0;
       for (const item of lista) {
+        if (item.origen === 'Mía' && item.play) {
+          if (item.play.inLibrary === false) {
+            store.actions.setInLibrary(item.play.id, true);
+            creadas.push(item.play);
+          } else {
+            repetidas += 1;
+          }
+          continue;
+        }
         if (existentes.has(norm(item.name))) {
           repetidas += 1;
           continue;
