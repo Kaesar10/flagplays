@@ -209,6 +209,7 @@ const TOOLS = [
   { group: 'tool', id: 'select', label: 'Mover', icon: 'cursor', hint: 'V' },
   { group: 'tool', id: 'route', label: 'Ruta', icon: 'route', hint: 'R' },
   { group: 'tool', id: 'ball', label: 'Balón', icon: 'disc', hint: 'B' },
+  { group: 'tool', id: 'ballpath', label: 'Recorrido', icon: 'route', hint: 'N' },
 ];
 
 function syncTools() {
@@ -1109,6 +1110,23 @@ function openMainMenu(anchor) {
       label: 'Restaurar copia de seguridad',
       icon: 'undo',
       onClick: () => restaurarCopia(),
+    },
+    '-',
+    {
+      label: 'Quitar el balón de la jugada',
+      icon: 'trash',
+      onClick: () => {
+        store.actions.setBall({ anchor: null, path: [], targetId: null, passes: [] });
+        toast('Balón quitado de la jugada', 'ok', 1800);
+      },
+    },
+    {
+      label: 'Borrar el recorrido del balón',
+      icon: 'x',
+      onClick: () => {
+        store.actions.setBall({ path: [] });
+        toast('Recorrido del balón borrado', 'ok', 1800);
+      },
     },
     { label: 'Calcar desde una foto…', icon: 'camera', onClick: () => calcarDesdeFoto() },
     { label: 'Mostrar u ocultar la foto', icon: 'eye', onClick: () => alternarFotoCalco() },

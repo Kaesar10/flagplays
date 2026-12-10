@@ -100,7 +100,7 @@ export function createEditor({ svg, stage, store, onSelectionChange }) {
     svg.setAttribute('viewBox', `0 0 ${size.w} ${size.h}`);
     svg.innerHTML = html;
     svg.classList.toggle('tool-route', tool === 'route');
-  svg.classList.toggle('tool-ball', tool === 'ball');
+  svg.classList.toggle('tool-ball', tool === 'ball' || tool === 'ballpath');
     renderOverlay();
     updateContextBar();
   }
@@ -349,14 +349,22 @@ function menuReceptorDe(playerId, ancla) {
         ctxBtn({
           label: tramos ? `Recorrido (${tramos})` : 'Dibujar recorrido',
           icono: 'route',
-          title: 'Dibujar por dónde va el balón',
-          onClick: () => setTool('ball'),
+          title: 'Añadir tramos al recorrido del balón',
+          onClick: () => setTool('ballpath'),
         }),
         ctxBtn({
           label: ball.anchor ? 'Mover balón' : 'Colocar balón',
           icono: 'disc',
+          title: 'Clic en el campo para poner el balón ahí',
           onClick: () => setTool('ball'),
         }),
+        tramos
+          ? ctxBtn({
+              label: 'Deshacer tramo',
+              icono: 'undo',
+              onClick: () => store.actions.setBall({ path: (ball.path || []).slice(0, -1) }),
+            })
+          : null,
         ctxBtn({
           label: play.ball?.aimEnd !== false ? 'Pase al final ✓' : 'Pase al final',
           icono: 'flag',
@@ -599,6 +607,17 @@ function menuReceptorDe(playerId, ancla) {
       evt.preventDefault();
       selectedBall = true;
       if (store.state.selection.ids.length) selectPlayers([]);
+      // Con la herramienta Mover, el balón se arrastra a otro sitio.
+      const ballActual = play.ball || {};
+      if (ballActual.anchor && (tool === 'select' || tool === 'ball')) {
+        if (tool === 'ball') setTool('select');
+        drag = { kind: 'ball', moved: false };
+        store.begin();
+        capture(evt);
+        ctxBar.hidden = true;
+        render();
+        return;
+      }
       render();
       return;
     }
@@ -653,19 +672,30 @@ function menuReceptorDe(playerId, ancla) {
       return;
     }
 
-    // Balón: clic en el campo coloca el balón o añade un tramo a su recorrido.
+    // Balón: 'ball' coloca o mueve el balón; 'ballpath' dibuja su recorrido.
     if (tool === 'ball') {
       evt.preventDefault();
       const pt = maybeSnap(toField(evt));
-      const ball = play.ball || {};
-      if (!ball.anchor) {
-        store.actions.setBall({ anchor: { x: pt.x, y: pt.y }, path: [] });
-      } else {
-        const path = (ball.path || []).slice();
-        path.push({ x: pt.x, y: pt.y });
-        store.actions.setBall({ path });
-      }
+      store.actions.setBall({ anchor: { x: pt.x, y: pt.y } });
+      selectedBall = true;
       render();
+      updateContextBar();
+      return;
+    }
+
+    if (tool === 'ballpath') {
+      evt.preventDefault();
+      const pt = maybeSnap(toField(evt));
+      const ball = play.ball || {};
+      const path = (ball.path || []).slice();
+      path.push({ x: pt.x, y: pt.y });
+      store.actions.setBall({
+        path,
+        ...(ball.anchor ? {} : { anchor: { x: path[0].x, y: path[0].y } }),
+      });
+      selectedBall = true;
+      render();
+      updateContextBar();
       return;
     }
 
@@ -718,6 +748,14 @@ function menuReceptorDe(playerId, ancla) {
       return;
     }
 
+    if (drag.kind === 'ball') {
+      drag.moved = true;
+      const pt = maybeSnap(toField(evt));
+      store.actions.setBall({ anchor: { x: pt.x, y: pt.y } }, { history: false, silent: true });
+      render();
+      return;
+    }
+
     if (drag.kind === 'handle') {
       drag.moved = true;
       const pt = maybeSnap(toField(evt), evt);
@@ -752,6 +790,12 @@ function menuReceptorDe(playerId, ancla) {
     try {
       svg.releasePointerCapture(evt.pointerId);
     } catch {}
+
+    if (d.kind === 'ball') {
+      store.end('ball');
+      updateContextBar();
+      return;
+    }
 
     if (d.kind === 'player') {
       if (d.moved) store.end('move');
