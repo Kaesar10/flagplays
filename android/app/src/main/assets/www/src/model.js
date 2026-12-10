@@ -399,6 +399,9 @@ export function passesOf(play) {
       fromId: p.fromId || qb?.id || null,
       toId: p.toId,
       releaseAt: Number(p.releaseAt ?? ball.releaseAt ?? 0.9),
+      // La salida elegida (punto de la ruta) viaja con el tramo.
+      ...(p.fromPoint ? { fromPoint: { x: Number(p.fromPoint.x), y: Number(p.fromPoint.y) } } : {}),
+      ...(Number.isInteger(p.fromIndex) ? { fromIndex: p.fromIndex } : {}),
       orden: i + 1,
     }));
   }

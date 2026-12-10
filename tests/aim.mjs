@@ -92,4 +92,17 @@ const salidaSvg = { x: Number(l2.at(-1)[1]), y: Number(l2.at(-1)[2]) };
 const dd = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 ok(dd(salidaSvg, puntoPx) < dd(salidaSvg, fieldToPx(zeta.pos, view)), 'la línea del SVG arranca en el punto elegido');
 
+// 6) passesOf no debe perder la salida elegida
+const conSalida = createPlay({
+  name: 'Salida de prueba',
+  players: [createPlayer({ team: 'offense', role: 'qb', label: 'QB', pos: { x: 0, y: -4 } }),
+            createPlayer({ team: 'offense', role: 'wr', label: 'Z', pos: { x: 6, y: 0 } })],
+  ball: {
+    passes: [{ fromId: 'zzz', toId: 'yyy', releaseAt: 0.9, fromPoint: { x: 3, y: 1 }, fromIndex: 2 }],
+  },
+});
+const legSalida = passesOf(conSalida)[0];
+ok(legSalida.fromPoint && legSalida.fromPoint.x === 3 && legSalida.fromPoint.y === 1, 'passesOf conserva el punto de salida');
+ok(legSalida.fromIndex === 2, 'passesOf conserva el índice del punto');
+
 console.log(`\nPase al receptor: ${n} comprobaciones en verde.`);
