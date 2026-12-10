@@ -429,6 +429,85 @@ export function createStore() {
     setAssignment(playerId, assignment, opts = {}) {
       actions.updatePlayer(playerId, { assignment }, opts);
     },
+    /** Añade un lanzamiento (fromId -> toId). Cualquier jugador puede lanzar. */
+    addPass({ fromId, toId, releaseAt } = {}) {
+      if (!toId) return;
+      const play = getPlay();
+      if (!play) return;
+      update((s) => {
+        const p = s.playbook.plays.find((x) => x.id === s.playId);
+        if (!p) return;
+        const ball = p.ball || {};
+        const previos = Array.isArray(ball.passes) ? ball.passes.slice() : [];
+        const legs =
+          previos.length || !ball.targetId
+            ? previos
+            : [{ fromId: ball.throwerId || null, toId: ball.targetId, releaseAt: ball.releaseAt }];
+        if (legs.some((l) => l.fromId === fromId && l.toId === toId)) return;
+        legs.push({
+          fromId: fromId || null,
+          toId,
+          releaseAt: Math.max(0, Number(releaseAt ?? ball.releaseAt ?? 0.9)),
+        });
+        const ordenados = legs.slice(0, 4);
+        p.ball = {
+          ...ball,
+          passes: ordenados,
+          targetId: ordenados[0] ? ordenados[0].toId : null,
+          throwerId: ordenados[0] ? ordenados[0].fromId || null : null,
+        };
+      }, { reason: 'ball' });
+    },
+
+    /** Quita los pases que lanza un jugador. */
+    removePassFrom(fromId) {
+      const play = getPlay();
+      if (!play) return;
+      update((s) => {
+        const p = s.playbook.plays.find((x) => x.id === s.playId);
+        if (!p) return;
+        const ball = p.ball || {};
+        const legs = (ball.passes || []).filter((l) => l.fromId !== fromId);
+        const primero = legs[0] || null;
+        p.ball = {
+          ...ball,
+          passes: legs,
+          targetId: primero ? primero.toId : null,
+          throwerId: primero ? primero.fromId : null,
+        };
+      }, { reason: 'ball' });
+    },
+
+    /** Quita los pases que terminan en un jugador. */
+    removePassTo(toId) {
+      const play = getPlay();
+      if (!play) return;
+      update((s) => {
+        const p = s.playbook.plays.find((x) => x.id === s.playId);
+        if (!p) return;
+        const ball = p.ball || {};
+        const legs = (ball.passes || []).filter((l) => l.toId !== toId);
+        const primero = legs[0] || null;
+        p.ball = {
+          ...ball,
+          passes: legs,
+          targetId: primero ? primero.toId : ball.targetId === toId ? null : ball.targetId,
+          throwerId: primero ? primero.fromId : ball.throwerId,
+        };
+      }, { reason: 'ball' });
+    },
+
+    /** Borra todos los pases de la jugada. */
+    clearPasses() {
+      const play = getPlay();
+      if (!play) return;
+      update((s) => {
+        const p = s.playbook.plays.find((x) => x.id === s.playId);
+        if (!p) return;
+        p.ball = { ...(p.ball || {}), targetId: null, throwerId: null, passes: [] };
+      }, { reason: 'ball' });
+    },
+
     setBall(patch, opts = {}) {
       const play = getPlay();
       if (!play) return;

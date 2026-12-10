@@ -8,6 +8,8 @@
 // No hay Math.random en ningún sitio; el "ruido" humano sale de un hash del
 // índice del jugador y de funciones seno del tiempo.
 
+import { passesOf } from './model.js';
+
 export const LEVELS = {
   youth: { label: 'Juvenil', reactDelay: 0.42, speed: 0.82, aggression: 0.55 },
   rec: { label: 'Recreativo', reactDelay: 0.28, speed: 0.93, aggression: 0.75 },
@@ -679,8 +681,11 @@ export function simulate(play, opts = {}) {
   };
 
   const eligible = eligibleReceivers(offense);
-  const designatedId = play?.ball?.targetId ?? null;
-  const qb = offense.find((p) => p.role === 'qb') || offense[0] || null;
+  const legs = passesOf(play);
+  const designatedId = (legs[0] && legs[0].toId) || play?.ball?.targetId || null;
+  // Cualquier jugador puede lanzar: si la jugada lo indica, manda él.
+  const lanzador = legs[0] && legs[0].fromId ? offense.find((p) => p.id === legs[0].fromId) : null;
+  const qb = lanzador || offense.find((p) => p.role === 'qb') || offense[0] || null;
   const qbReads = opts.qbReads !== false;
   const releaseAt = clamp(num(play?.ball?.releaseAt, 0.9), 0, Math.max(0, duration - DT * 0.5));
 

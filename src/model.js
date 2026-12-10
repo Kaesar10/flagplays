@@ -112,7 +112,20 @@ export function createPlay(partial = {}) {
     players: Array.isArray(partial.players) ? partial.players.map(createPlayer) : [],
     ball: {
       targetId: partial.ball?.targetId ?? null,
+      // Quién lanza el primer pase (si no, el QB).
+      throwerId: partial.ball?.throwerId ?? null,
       releaseAt: Math.max(0, Number(partial.ball?.releaseAt ?? 0.9)),
+      // Pases encadenados: [{ fromId, toId, releaseAt }].
+      passes: Array.isArray(partial.ball?.passes)
+        ? partial.ball.passes
+            .filter((p) => p && p.toId)
+            .slice(0, 4)
+            .map((p) => ({
+              fromId: p.fromId ?? null,
+              toId: p.toId,
+              releaseAt: Math.max(0, Number(p.releaseAt ?? partial.ball?.releaseAt ?? 0.9)),
+            }))
+        : [],
     },
     meta: {
       createdAt: partial.meta?.createdAt || now,
@@ -156,7 +169,18 @@ export function blankPlay(type = 'offense') {
 function normalizeBall(ball) {
   return {
     targetId: ball?.targetId ?? null,
+    throwerId: ball?.throwerId ?? null,
     releaseAt: Math.max(0, Number(ball?.releaseAt ?? 0.9)),
+    passes: Array.isArray(ball?.passes)
+      ? ball.passes
+          .filter((p) => p && p.toId)
+          .slice(0, 4)
+          .map((p) => ({
+            fromId: p.fromId ?? null,
+            toId: p.toId,
+            releaseAt: Math.max(0, Number(p.releaseAt ?? 0.9)),
+          }))
+      : [],
   };
 }
 
@@ -322,6 +346,45 @@ export function normalizePlaybook(raw) {
     .slice(0, 120);
   book.version = 1;
   return book;
+}
+
+/**
+ * Lanzamientos de la jugada, en orden.
+ * Si hay pases explícitos se usan; si no, el pase sencillo (targetId) se
+ * convierte en un lanzamiento del QB o de quien se eligió como lanzador.
+ */
+export function passesOf(play) {
+  const ball = play?.ball || {};
+  const offense = (play?.players || []).filter((p) => p.team === 'offense');
+  const qb = offense.find((p) => p.role === 'qb') || offense[0] || null;
+  if (Array.isArray(ball.passes) && ball.passes.length) {
+    return ball.passes.map((p, i) => ({
+      fromId: p.fromId || qb?.id || null,
+      toId: p.toId,
+      releaseAt: Number(p.releaseAt ?? ball.releaseAt ?? 0.9),
+      orden: i + 1,
+    }));
+  }
+  if (!ball.targetId) return [];
+  return [
+    {
+      fromId: ball.throwerId || qb?.id || null,
+      toId: ball.targetId,
+      releaseAt: Number(ball.releaseAt ?? 0.9),
+      orden: 1,
+    },
+  ];
+}
+
+/** Jugador que lanza el primer pase (o el QB si no se ha elegido). */
+export function throwerOf(play) {
+  const legs = passesOf(play);
+  const players = play?.players || [];
+  if (legs.length && legs[0].fromId) {
+    const p = players.find((x) => x.id === legs[0].fromId);
+    if (p) return p;
+  }
+  return players.find((p) => p.team === 'offense' && p.role === 'qb') || null;
 }
 
 /** Cuántos jugadores tiene cada tipo en una jugada. */

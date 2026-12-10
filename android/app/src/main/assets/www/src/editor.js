@@ -1,7 +1,7 @@
 // Editor interactivo del campo: selección, arrastre, dibujo de rutas y atajos.
 import { fieldToPx, makeView, pxToField, clampToField, snapYard } from './field.js';
 import { playToSVG, computePlayDuration } from './renderer.js';
-import { createPlayer, ROLES } from './model.js';
+import { createPlayer, ROLES, passesOf } from './model.js';
 import { h, toast, popupMenu, escapeHTML, promptDialog } from './ui.js';
 import { getRoute, ROUTES } from './presets.js';
 import { icon } from './icons.js';
@@ -184,7 +184,67 @@ export function createEditor({ svg, stage, store, onSelectionChange }) {
     );
   }
 
-  /** Coloca la barra junto al jugador (o arriba si hay varios). */
+  /** Menú: elegir a quién le pasa este jugador (cualquiera puede lanzar). */
+function menuPaseDesde(playerId, ancla) {
+  const play = store.getPlay();
+  if (!play) return;
+  const yo = play.players.find((p) => p.id === playerId);
+  const companeros = play.players.filter(
+    (p) => p.team === 'offense' && p.id !== playerId
+  );
+  if (!companeros.length) return toast('No hay compañeros a los que pasar', 'error');
+  const legs = passesOf(play);
+  const yaLanza = legs.some((l) => l.fromId === playerId);
+  popupMenu(ancla, [
+    ...companeros.map((p) => ({
+      label: `${p.label}${p.role === 'qb' ? ' (QB)' : p.role === 'rb' ? ' (RB)' : ''}`,
+      hint: legs.some((l) => l.fromId === playerId && l.toId === p.id) ? 'ya' : '',
+      checked: legs.some((l) => l.fromId === playerId && l.toId === p.id),
+      onClick: () => {
+        store.actions.removePassFrom(playerId);
+        store.actions.addPass({ fromId: playerId, toId: p.id });
+      },
+    })),
+    ...(yaLanza ? ['-', { label: 'Quitar sus pases', icon: 'x', danger: true, onClick: () => store.actions.removePassFrom(playerId) }] : []),
+    '-',
+    {
+      label: 'Borrar todos los pases',
+      icon: 'trash',
+      danger: true,
+      onClick: () => store.actions.clearPasses(),
+    },
+  ]);
+}
+
+/** Menú: quién le lanza el pase a este jugador. */
+function menuReceptorDe(playerId, ancla) {
+  const play = store.getPlay();
+  if (!play) return;
+  const yo = play.players.find((p) => p.id === playerId);
+  const lanzadores = play.players.filter(
+    (p) => p.team === 'offense' && p.id !== playerId
+  );
+  const legs = passesOf(play);
+  popupMenu(ancla, [
+    ...lanzadores.map((p) => ({
+      label: `${p.label} le pasa`,
+      checked: legs.some((l) => l.fromId === p.id && l.toId === playerId),
+      onClick: () => {
+        store.actions.removePassTo(playerId);
+        store.actions.addPass({ fromId: p.id, toId: playerId });
+      },
+    })),
+    '-',
+    {
+      label: 'Sin pase para él',
+      icon: 'x',
+      onClick: () => store.actions.removePassTo(playerId),
+    },
+  ]);
+  if (!yo) return;
+}
+
+/** Coloca la barra junto al jugador (o arriba si hay varios). */
   function colocarBarra(ids) {
     if (!view) return;
     const play = store.getPlay();
@@ -334,10 +394,16 @@ export function createEditor({ svg, stage, store, onSelectionChange }) {
           },
         }),
         ctxBtn({
-          label: esObjetivo ? 'Pase ✓' : 'Pase',
+          label: 'Lanza a…',
           icono: 'target',
-          title: esObjetivo ? 'Este jugador recibe el pase' : 'Hacer que reciba el pase',
-          onClick: () => store.actions.setBall({ targetId: esObjetivo ? null : uno.id }),
+          title: 'Que este jugador lance el pase a otro',
+          onClick: (e) => menuPaseDesde(uno.id, e.currentTarget),
+        }),
+        ctxBtn({
+          label: esObjetivo ? 'Recibe ✓' : 'Recibe',
+          icono: 'undo',
+          title: 'Que este jugador reciba el pase',
+          onClick: (e) => menuReceptorDe(uno.id, e.currentTarget),
         })
       );
       if (uno.path?.length) {
@@ -737,7 +803,12 @@ export function createEditor({ svg, stage, store, onSelectionChange }) {
   }
 
   /** Acciones disponibles para un jugador (menú y barra contextual). */
-  function playerActionItems(id, ancla) {
+  /** Tramos en los que este jugador lanza. */
+function legsDelJugador(play, id) {
+  return passesOf(play).filter((l) => l.fromId === id);
+}
+
+function playerActionItems(id, ancla) {
     const play = store.getPlay();
     const player = play?.players.find((p) => p.id === id);
     if (!player) return null;
@@ -772,10 +843,25 @@ export function createEditor({ svg, stage, store, onSelectionChange }) {
         : null,
       isOff
         ? {
-            label: esObjetivo ? 'Quitar el pase' : 'Dibujar pase a este jugador',
+            label: 'Lanza a…',
             icon: 'target',
-            checked: esObjetivo,
-            onClick: () => store.actions.setBall({ targetId: esObjetivo ? null : id }),
+            hint: 'cualquiera puede pasar',
+            onClick: () => menuPaseDesde(id, ancla),
+          }
+        : null,
+      isOff
+        ? {
+            label: 'Recibe de…',
+            icon: 'undo',
+            onClick: () => menuReceptorDe(id, ancla),
+          }
+        : null,
+      isOff && legsDelJugador(play, id).length
+        ? {
+            label: 'Quitar sus pases',
+            icon: 'x',
+            danger: true,
+            onClick: () => store.actions.removePassFrom(id),
           }
         : null,
       isOff

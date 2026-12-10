@@ -1,7 +1,7 @@
 // Renderer SVG de FlagPlays. Genera cadenas SVG puras (sin DOM) para poder
 // usarse en el editor, en la exportación a PNG y en la impresión.
 import { fieldToPx, makeView, pathLength } from './field.js';
-import { PATH_TYPES, ROLES } from './model.js';
+import { PATH_TYPES, ROLES, passesOf, throwerOf } from './model.js';
 import {
   DEFAULT_APPEARANCE,
   FIELD_THEMES,
@@ -458,7 +458,8 @@ function routeHandles(play, view, th, opts) {
 function ballLayer(play, view, th, opts) {
   const t = opts.time || 0;
   const dur = opts.duration || computePlayDuration(play);
-  const qb = (play.players || []).find((p) => p.role === 'qb' && p.team === 'offense');
+  const legs = passesOf(play);
+  const qb = throwerOf(play);
   const targetId = play.ball?.targetId;
   const target = (play.players || []).find((p) => p.id === targetId);
   const release = Number(play.ball?.releaseAt ?? 0.9);
@@ -478,9 +479,18 @@ function ballLayer(play, view, th, opts) {
   if (t < release) {
     const out = [];
     if (opts.mode === 'editor' && opts.showThrowLine) {
-      out.push(
-        `<line data-ball="1" x1="${n(qbPx.x)}" y1="${n(qbPx.y)}" x2="${n(targetPx.x)}" y2="${n(targetPx.y)}" stroke="${th.throwLine}" stroke-width="1.4" stroke-dasharray="3 4" style="pointer-events:stroke;cursor:pointer"/>`
-      );
+      // Un trazo por cada tramo: doble pase, doble QB…
+      for (const leg of legs.length ? legs : [{ fromId: qb.id, toId: target.id }]) {
+        const desde = play.players.find((p) => p.id === leg.fromId) || qb;
+        const hasta = play.players.find((p) => p.id === leg.toId) || target;
+        const a = opts.positions?.[desde.id] || playerAtTime(desde, Math.min(t, leg.releaseAt ?? release), dur);
+        const b = opts.positions?.[hasta.id] || playerAtTime(hasta, t, dur);
+        const pa = fieldToPx(a, view);
+        const pb = fieldToPx(b, view);
+        out.push(
+          `<line data-ball="1" x1="${n(pa.x)}" y1="${n(pa.y)}" x2="${n(pb.x)}" y2="${n(pb.y)}" stroke="${th.throwLine}" stroke-width="1.4" stroke-dasharray="3 4" style="pointer-events:stroke;cursor:pointer"/>`
+        );
+      }
     }
     const hit =
       opts.mode === 'editor'
