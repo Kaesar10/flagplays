@@ -397,7 +397,9 @@ export function createFoldersEditor({ store, mount, onClose, onEdit, onPrint }) 
     if (!f) return;
     const ok = await confirmDialog({
       title: 'Borrar carpeta',
-      message: `¿Borrar «${f.name}»? Las jugadas seguirán en tu libreta.`,
+      message: `¿Borrar «${f.name}»? Sus ${f.playIds.length} jugada${
+        f.playIds.length === 1 ? '' : 's'
+      } seguirán en tu libreta, pero sin carpeta.`,
       confirmText: 'Borrar',
       danger: true,
     });

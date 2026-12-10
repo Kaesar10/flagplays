@@ -241,6 +241,28 @@ let folderBar = null; // barra de carpetas (se crea en buildShell)
       },
     });
     folderBar.append(todas);
+    // Jugadas de la libreta que no están en ninguna carpeta.
+    const libres = store.getLibraryPlays ? store.getLibraryPlays() : store.getPlaybook().plays;
+    const dentro = new Set(carpetas.flatMap((f) => f.playIds));
+    const sinCarpeta = libres.filter((p) => !dentro.has(p.id)).length;
+    if (sinCarpeta) {
+      folderBar.append(
+        h('button', {
+          class: `sb-folder sb-folder-none${filterFolder === '__none__' ? ' is-active' : ''}`,
+          type: 'button',
+          title: 'Jugadas que no están en ninguna carpeta',
+          onclick: () => {
+            filterFolder = '__none__';
+            renderList();
+            renderFolders();
+          },
+        },
+          h('span', { class: 'sb-folder-dot' }),
+          h('span', { class: 'sb-folder-name', text: 'Sin carpeta' }),
+          h('span', { class: 'sb-folder-n', text: String(sinCarpeta) })
+        )
+      );
+    }
     for (const f of carpetas) {
       const chip = h(
         'button',
@@ -281,10 +303,15 @@ let folderBar = null; // barra de carpetas (se crea en buildShell)
     if (!shellBuilt) return;
     const book = store.getPlaybook();
     const enLibreta = store.getLibraryPlays ? store.getLibraryPlays() : book.plays;
-    const carpetaActiva = filterFolder ? store.getFolder(filterFolder) : null;
+    const soloSinCarpeta = filterFolder === '__none__';
+    const carpetaActiva = filterFolder && !soloSinCarpeta ? store.getFolder(filterFolder) : null;
+    const idsEnCarpetas = soloSinCarpeta
+      ? new Set(store.getFolders().flatMap((f) => f.playIds))
+      : null;
     const plays = enLibreta.filter((p) => {
       if (p.inLibrary === false) return false;
       if (filter !== 'all' && p.type !== filter) return false;
+      if (soloSinCarpeta && idsEnCarpetas.has(p.id)) return false;
       if (carpetaActiva && !carpetaActiva.playIds.includes(p.id)) return false;
       if (!query) return true;
       const hay = `${p.name} ${p.category} ${(p.tags || []).join(' ')} ${p.formation}`.toLowerCase();

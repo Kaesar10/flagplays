@@ -742,3 +742,13 @@ body {
   white-space: nowrap;
   line-height: 1.15;
 }
+
+
+/* Chip de jugadas sin carpeta */
+.sb-folder-none {
+  border-style: dashed;
+  color: var(--tx-2, #b9c6cf);
+}
+.sb-folder-none.is-active {
+  border-style: solid;
+}
