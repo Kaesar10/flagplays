@@ -126,6 +126,8 @@ export function createPlay(partial = {}) {
               releaseAt: Math.max(0, Number(p.releaseAt ?? partial.ball?.releaseAt ?? 0.9)),
             }))
         : [],
+      // El pase se dibuja hasta el final de la ruta del receptor.
+      aimEnd: partial.ball?.aimEnd !== false,
       // Balón colocado a mano y su recorrido dibujado (lateral, toss, pase suelto).
       anchor: normalizeBallAnchor(partial.ball?.anchor),
       path: Array.isArray(partial.ball?.path)
@@ -190,6 +192,7 @@ function normalizeBall(ball) {
             releaseAt: Math.max(0, Number(p.releaseAt ?? 0.9)),
           }))
       : [],
+    aimEnd: ball?.aimEnd !== false,
     anchor: normalizeBallAnchor(ball?.anchor),
     path: Array.isArray(ball?.path)
       ? ball.path.slice(0, 40).map((pt) => ({

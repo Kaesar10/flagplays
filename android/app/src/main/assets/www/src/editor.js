@@ -321,6 +321,12 @@ function menuReceptorDe(playerId, ancla) {
           icono: 'disc',
           onClick: () => setTool('ball'),
         }),
+        ctxBtn({
+          label: play.ball?.aimEnd !== false ? 'Pase al final ✓' : 'Pase al final',
+          icono: 'flag',
+          title: 'El trazo del pase termina donde estará el receptor',
+          onClick: () => store.actions.setBall({ aimEnd: play.ball?.aimEnd === false }),
+        }),
         tramos
           ? ctxBtn({
               label: 'Borrar recorrido',

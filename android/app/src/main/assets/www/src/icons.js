@@ -1,5 +1,8 @@
 // Iconos SVG inline (trazo, 24x24). Sin dependencias.
 const P = {
+  flag: {
+    d: '<path d="M5 21V4"/><path d="M5 4.6c3.4-1.8 6.4 1.4 9.8-.4 1.5-.8 2.9-.4 4.2.2v8.2c-1.3-.6-2.7-1-4.2-.2-3.4 1.8-6.4-1.4-9.8.4"/>',
+  },
   /* --- balón (para la herramienta de balón) --- */
   ball: {
     fill: true,

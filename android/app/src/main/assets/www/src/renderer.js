@@ -504,6 +504,29 @@ function ballSuelto(play, view, th, opts) {
   return out.join('');
 }
 
+
+/**
+ * Dónde recibe el pase: al final de su ruta si la jugada está marcada así
+ * (por defecto), o su posición cuando el balón llega (release + vuelo).
+ */
+export function puntoDeRecepcion(play, leg, desde, hasta, dur) {
+  const release = Number(leg.releaseAt ?? play.ball?.releaseAt ?? 0.9);
+  const alFinal = play.ball?.aimEnd !== false;
+  const ruta = Array.isArray(hasta.path) ? hasta.path : [];
+  if (alFinal && ruta.length) {
+    const ultimo = ruta[ruta.length - 1];
+    return { x: ultimo.x, y: ultimo.y };
+  }
+  let objetivo = playerAtTime(hasta, release + 0.5, dur);
+  for (let i = 0; i < 3; i += 1) {
+    const salida = playerAtTime(desde, release, dur);
+    const dist = Math.hypot(objetivo.x - salida.x, objetivo.y - salida.y);
+    const vuelo = Math.max(0.12, Math.min(2.5, dist / 22));
+    objetivo = playerAtTime(hasta, release + vuelo, dur);
+  }
+  return objetivo;
+}
+
 function ballLayer(play, view, th, opts) {
   const t = opts.time || 0;
   const dur = opts.duration || computePlayDuration(play);
@@ -535,7 +558,8 @@ function ballLayer(play, view, th, opts) {
         const desde = play.players.find((p) => p.id === leg.fromId) || qb;
         const hasta = play.players.find((p) => p.id === leg.toId) || target;
         const a = opts.positions?.[desde.id] || playerAtTime(desde, Math.min(t, leg.releaseAt ?? release), dur);
-        const b = opts.positions?.[hasta.id] || playerAtTime(hasta, t, dur);
+        // El trazo del pase termina donde estará el receptor, no donde empezó.
+        const b = opts.positions?.[hasta.id] || puntoDeRecepcion(play, leg, desde, hasta, dur);
         const pa = fieldToPx(a, view);
         const pb = fieldToPx(b, view);
         out.push(
