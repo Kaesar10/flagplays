@@ -548,8 +548,10 @@ export function puntoDeSalida(play, leg, desde, dur) {
 function ballLayer(play, view, th, opts) {
   const t = opts.time || 0;
   const dur = opts.duration || computePlayDuration(play);
+  // El balón colocado a mano y su recorrido se suman al dibujo de los pases,
+  // no lo sustituyen: antes, con un balón suelto, no salía ninguna línea.
   const suelto = ballSuelto(play, view, th, opts);
-  if (suelto) return suelto;
+  const hayBalonSuelto = !!(play.ball?.anchor || (play.ball?.path || []).length);
   const legs = passesOf(play);
   const qb = throwerOf(play);
   const targetId = play.ball?.targetId;
@@ -560,13 +562,14 @@ function ballLayer(play, view, th, opts) {
   const qbPx = fieldToPx(qbPos, view);
   const bs = Math.max(3.2, Math.min(6, view.ppy * 0.3));
   if (!target || opts.showBall === false) {
-    return `<ellipse cx="${n(qbPx.x)}" cy="${n(qbPx.y)}" rx="${n(bs)}" ry="${n(bs * 0.62)}" fill="${th.ball}" transform="rotate(-20 ${n(qbPx.x)} ${n(qbPx.y)})"/>`;
+    if (hayBalonSuelto) return suelto;
+    return `${suelto}<ellipse cx="${n(qbPx.x)}" cy="${n(qbPx.y)}" rx="${n(bs)}" ry="${n(bs * 0.62)}" fill="${th.ball}" transform="rotate(-20 ${n(qbPx.x)} ${n(qbPx.y)})"/>`;
   }
   const targetPos = opts.positions?.[target.id] || playerAtTime(target, t, dur);
   const targetPx = fieldToPx(targetPos, view);
   if (opts.ballPos) {
     const bp = fieldToPx(opts.ballPos, view);
-    return `<g transform="rotate(${n(opts.ballAngle || 0)} ${n(bp.x)} ${n(bp.y)})"><ellipse cx="${n(bp.x)}" cy="${n(bp.y)}" rx="${n(bs * 1.1)}" ry="${n(bs * 0.6)}" fill="${th.ball}" stroke="${th.ballStripe}" stroke-width="0.8"/></g>`;
+    return suelto + `<g transform="rotate(${n(opts.ballAngle || 0)} ${n(bp.x)} ${n(bp.y)})"><ellipse cx="${n(bp.x)}" cy="${n(bp.y)}" rx="${n(bs * 1.1)}" ry="${n(bs * 0.6)}" fill="${th.ball}" stroke="${th.ballStripe}" stroke-width="0.8"/></g>`;
   }
   if (t < release) {
     const out = [];
@@ -585,14 +588,16 @@ function ballLayer(play, view, th, opts) {
         );
       }
     }
-    const hit =
-      opts.mode === 'editor'
-        ? `<circle cx="${n(qbPx.x)}" cy="${n(qbPx.y)}" r="15" fill="transparent" style="pointer-events:all;cursor:pointer"/>`
-        : '';
-    out.push(
-      `<g data-ball="1" style="cursor:pointer">${hit}<ellipse cx="${n(qbPx.x)}" cy="${n(qbPx.y)}" rx="${n(bs)}" ry="${n(bs * 0.62)}" fill="${th.ball}" transform="rotate(-20 ${n(qbPx.x)} ${n(qbPx.y)})"/></g>`
-    );
-    return out.join('');
+    if (!hayBalonSuelto) {
+      const hit =
+        opts.mode === 'editor'
+          ? `<circle cx="${n(qbPx.x)}" cy="${n(qbPx.y)}" r="15" fill="transparent" style="pointer-events:all;cursor:pointer"/>`
+          : '';
+      out.push(
+        `<g data-ball="1" style="cursor:pointer">${hit}<ellipse cx="${n(qbPx.x)}" cy="${n(qbPx.y)}" rx="${n(bs)}" ry="${n(bs * 0.62)}" fill="${th.ball}" transform="rotate(-20 ${n(qbPx.x)} ${n(qbPx.y)})"/></g>`
+      );
+    }
+    return suelto + out.join('');
   }
   const speed = 22;
   const travel = Math.hypot(targetPx.x - qbPx.x, targetPx.y - qbPx.y) / view.ppy / speed;
@@ -610,7 +615,7 @@ function ballLayer(play, view, th, opts) {
   parts.push(
     `<g transform="rotate(${n(angle)} ${n(bx)} ${n(by)})"><ellipse cx="${n(bx)}" cy="${n(by - arc)}" rx="${n(bs * 1.1)}" ry="${n(bs * 0.6)}" fill="${th.ball}" stroke="${th.ballStripe}" stroke-width="0.8"/></g>`
   );
-  return parts.join('');
+  return suelto + parts.join('');
 }
 
 function captionLayer(play, view, th, opts) {

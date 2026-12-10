@@ -105,4 +105,17 @@ const legSalida = passesOf(conSalida)[0];
 ok(legSalida.fromPoint && legSalida.fromPoint.x === 3 && legSalida.fromPoint.y === 1, 'passesOf conserva el punto de salida');
 ok(legSalida.fromIndex === 2, 'passesOf conserva el índice del punto');
 
+// 7) con un balón suelto también se dibuja la línea del pase
+const conBalon = {
+  ...play,
+  ball: {
+    ...play.ball,
+    anchor: { x: -2, y: 3 },
+    path: [{ x: -2, y: 3 }, { x: 0, y: 6 }],
+  },
+};
+const svgConBalon = playToSVGInner(conBalon, { width: 800, height: 600, mode: 'editor', showThrowLine: true });
+ok(/data-ball-path="1"/.test(svgConBalon), 'dibuja el recorrido del balón suelto');
+ok(/<line data-ball="1"/.test(svgConBalon), 'y también la línea del pase');
+
 console.log(`\nPase al receptor: ${n} comprobaciones en verde.`);
