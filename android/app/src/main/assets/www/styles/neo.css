@@ -704,3 +704,41 @@ body {
     animation: none !important;
   }
 }
+
+
+/* Titulo de la libreta: se puede pulsar para renombrarla */
+.sb-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 2px 4px;
+  margin-left: -4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+}
+.sb-title:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.sb-title-label {
+  font-size: 9.5px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tx-3, #8a97a3);
+  line-height: 1;
+}
+.sb-title-name {
+  font-size: 13.5px;
+  font-weight: 750;
+  color: var(--tx-1, #eaf1f5);
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.15;
+}

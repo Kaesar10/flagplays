@@ -12,6 +12,12 @@ import { exportFolderJSON } from './folders-export.js';
 
 const NOMBRE_SECCION = 'Carpetas';
 
+/** "Carpetas de «Mi libreta»": deja claro a qué libreta pertenecen. */
+export function etiquetaDeLibreta(store) {
+  const nombre = (store?.getPlaybook?.()?.name || 'Mi libreta').trim();
+  return `Carpetas de «${nombre}»`;
+}
+
 /** Miniatura oscura, como el campo del editor (las de papel blanco desentonan). */
 function miniatura(play) {
   try {
@@ -60,7 +66,13 @@ export function createFoldersEditor({ store, mount, onClose, onEdit, onPrint }) 
     'header',
     { class: 'fo-top' },
     btnVolver,
-    h('div', { class: 'fo-ident' }, h('h1', { class: 'fo-title', text: NOMBRE_SECCION }), contadorEl),
+    h(
+        'div',
+        { class: 'fo-ident' },
+        h('h1', { class: 'fo-title', text: NOMBRE_SECCION }),
+        h('span', { class: 'fo-book', text: etiquetaDeLibreta(store) }),
+        contadorEl
+      ),
     h('span', { class: 'fo-spacer' }),
     btnNueva
   );

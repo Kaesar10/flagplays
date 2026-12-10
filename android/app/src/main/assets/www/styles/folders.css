@@ -603,3 +603,17 @@
     justify-content: center;
   }
 }
+
+
+/* A que libreta pertenecen las carpetas */
+.fo-book {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tx-3, #8a97a3);
+  letter-spacing: 0.01em;
+}
+@media (max-width: 720px) {
+  .fo-book {
+    display: none;
+  }
+}

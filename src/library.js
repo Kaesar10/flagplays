@@ -30,7 +30,18 @@ let folderBar = null; // barra de carpetas (se crea en buildShell)
     const head = h(
       'div',
       { class: 'sb-head' },
-      h('span', { class: 'sb-title', text: 'Libreta' }),
+      h(
+        'button',
+        {
+          class: 'sb-title',
+          type: 'button',
+          title: 'Cambiar el nombre de la libreta',
+          'aria-label': 'Cambiar el nombre de la libreta',
+          onclick: () => renombrarLibreta(),
+        },
+        h('span', { class: 'sb-title-label', text: 'Libreta' }),
+        h('span', { class: 'sb-title-name', text: store.getPlaybook().name || 'Mi libreta' })
+      ),
       h('span', { class: 'sb-count', text: '0' }),
       h('button', {
         class: 'btn icon sm',
@@ -142,8 +153,22 @@ let folderBar = null; // barra de carpetas (se crea en buildShell)
       { label: 'Exportar PNG', icon: 'camera', onClick: () => actions.onExportPNG?.(play) },
       { label: 'Enlace para compartir', icon: 'link', onClick: () => actions.onShare?.(play) },
       '-',
-      { label: 'Quitar o borrar…', icon: 'trash', danger: true, onClick: (e) => remove(play, e.currentTarget) },
+      { label: 'Quitar o borrar…', icon: 'trash', danger: true, onClick: () => remove(play, anchor) },
     ]);
+  }
+
+  async function renombrarLibreta() {
+    const actual = store.getPlaybook().name || 'Mi libreta';
+    const nombre = await promptDialog({
+      title: 'Nombre de la libreta',
+      label: 'Nombre',
+      value: actual,
+      placeholder: 'Libreta escuela',
+    });
+    if (!nombre || !nombre.trim() || nombre.trim() === actual) return;
+    store.actions.renamePlaybook(nombre.trim());
+    toast(`Libreta renombrada: «${nombre.trim()}»`, 'ok', 2200);
+    renderList();
   }
 
   async function rename(play) {
@@ -274,6 +299,10 @@ let folderBar = null; // barra de carpetas (se crea en buildShell)
       els.count.classList.add('is-bump');
     }
     els.total.textContent = `${enLibreta.length} jugada${enLibreta.length === 1 ? '' : 's'} · guardado local`;
+    const nombreEl = els.head?.querySelector('.sb-title-name');
+    if (nombreEl && nombreEl.textContent !== (book.name || 'Mi libreta')) {
+      nombreEl.textContent = book.name || 'Mi libreta';
+    }
     renderFolders();
     els.list.innerHTML = '';
 
