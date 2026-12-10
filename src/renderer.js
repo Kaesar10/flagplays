@@ -527,6 +527,24 @@ export function puntoDeRecepcion(play, leg, desde, hasta, dur) {
   return objetivo;
 }
 
+
+/**
+ * Desde dónde sale el pase: el punto de la ruta que se haya elegido o, si no
+ * se eligió ninguno, la posición del lanzador en el momento del lanzamiento.
+ */
+export function puntoDeSalida(play, leg, desde, dur) {
+  if (leg?.fromPoint && Number.isFinite(Number(leg.fromPoint.x))) {
+    return { x: Number(leg.fromPoint.x), y: Number(leg.fromPoint.y) };
+  }
+  if (Number.isInteger(leg?.fromIndex)) {
+    const ruta = Array.isArray(desde.path) ? desde.path : [];
+    const objetivo = leg.fromIndex < 0 ? desde.pos : ruta[leg.fromIndex];
+    if (objetivo) return { x: objetivo.x, y: objetivo.y };
+  }
+  const release = Number(leg?.releaseAt ?? play?.ball?.releaseAt ?? 0.9);
+  return playerAtTime(desde, release, dur);
+}
+
 function ballLayer(play, view, th, opts) {
   const t = opts.time || 0;
   const dur = opts.duration || computePlayDuration(play);
@@ -557,7 +575,7 @@ function ballLayer(play, view, th, opts) {
       for (const leg of legs.length ? legs : [{ fromId: qb.id, toId: target.id }]) {
         const desde = play.players.find((p) => p.id === leg.fromId) || qb;
         const hasta = play.players.find((p) => p.id === leg.toId) || target;
-        const a = opts.positions?.[desde.id] || playerAtTime(desde, Math.min(t, leg.releaseAt ?? release), dur);
+        const a = opts.positions?.[desde.id] || puntoDeSalida(play, leg, desde, dur);
         // El trazo del pase termina donde estará el receptor, no donde empezó.
         const b = opts.positions?.[hasta.id] || puntoDeRecepcion(play, leg, desde, hasta, dur);
         const pa = fieldToPx(a, view);

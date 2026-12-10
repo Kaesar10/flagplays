@@ -124,6 +124,10 @@ export function createPlay(partial = {}) {
               fromId: p.fromId ?? null,
               toId: p.toId,
               releaseAt: Math.max(0, Number(p.releaseAt ?? partial.ball?.releaseAt ?? 0.9)),
+              ...(p.fromPoint && Number.isFinite(Number(p.fromPoint.x))
+                ? { fromPoint: { x: Number(p.fromPoint.x), y: Number(p.fromPoint.y) } }
+                : {}),
+              ...(Number.isInteger(p.fromIndex) ? { fromIndex: p.fromIndex } : {}),
             }))
         : [],
       // El pase se dibuja hasta el final de la ruta del receptor.
@@ -190,6 +194,10 @@ function normalizeBall(ball) {
             fromId: p.fromId ?? null,
             toId: p.toId,
             releaseAt: Math.max(0, Number(p.releaseAt ?? 0.9)),
+            ...(p.fromPoint && Number.isFinite(Number(p.fromPoint.x))
+              ? { fromPoint: { x: Number(p.fromPoint.x), y: Number(p.fromPoint.y) } }
+              : {}),
+            ...(Number.isInteger(p.fromIndex) ? { fromIndex: p.fromIndex } : {}),
           }))
       : [],
     aimEnd: ball?.aimEnd !== false,

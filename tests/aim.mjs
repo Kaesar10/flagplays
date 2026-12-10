@@ -1,7 +1,7 @@
 // El trazo del pase debe terminar donde estará el receptor, no donde empezó.
 import assert from 'node:assert/strict';
 import { createPlay, createPlayer, passesOf } from '../src/model.js';
-import { playToSVGInner, puntoDeRecepcion } from '../src/renderer.js';
+import { playToSVGInner, puntoDeRecepcion, puntoDeSalida } from '../src/renderer.js';
 import { makeView, fieldToPx } from '../src/field.js';
 
 let n = 0;
@@ -63,5 +63,33 @@ ok(d(fin, inicialPx) > d(fin, objetivoPx), 'y más lejos de donde empezó');
 
 // 4) la salida es desde Z, no desde el QB
 ok(d(salida, zPx) < total * 0.34, 'el trazo sale del jugador que lanza (Z)');
+
+// 5) se puede elegir desde qué punto de su ruta lanza
+const zeta = play.players[1];
+zeta.path = [
+  { x: 8, y: 2 },
+  { x: 10, y: 6 },
+];
+const leg = passesOf(play)[0];
+// por defecto: posición según el tiempo de lanzamiento
+const porTiempo = puntoDeSalida(play, leg, zeta, 5);
+ok(porTiempo && Number.isFinite(porTiempo.x), 'por defecto sale de la posición según el tiempo');
+// punto 2 de su ruta
+const desdePunto = puntoDeSalida(play, { ...leg, fromPoint: { x: 10, y: 6 }, fromIndex: 1 }, zeta, 5);
+ok(desdePunto.x === 10 && desdePunto.y === 6, 'sale del punto de la ruta elegido');
+// inicio de la ruta
+const desdeInicio = puntoDeSalida(play, { ...leg, fromPoint: zeta.pos, fromIndex: -1 }, zeta, 5);
+ok(desdeInicio.x === zeta.pos.x && desdeInicio.y === zeta.pos.y, 'sale del inicio de la ruta');
+// el SVG usa ese punto
+const svg2 = playToSVGInner(
+  { ...play, ball: { ...play.ball, passes: [{ ...leg, fromPoint: { x: 10, y: 6 }, fromIndex: 1 }] } },
+  { width: 800, height: 600, mode: 'editor', showThrowLine: true }
+);
+const l2 = [...svg2.matchAll(/<line data-ball="1" x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)"/g)];
+ok(l2.length >= 1, 'hay línea con salida elegida');
+const puntoPx = fieldToPx({ x: 10, y: 6 }, view);
+const salidaSvg = { x: Number(l2.at(-1)[1]), y: Number(l2.at(-1)[2]) };
+const dd = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+ok(dd(salidaSvg, puntoPx) < dd(salidaSvg, fieldToPx(zeta.pos, view)), 'la línea del SVG arranca en el punto elegido');
 
 console.log(`\nPase al receptor: ${n} comprobaciones en verde.`);

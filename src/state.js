@@ -452,6 +452,28 @@ export function createStore() {
       }, { reason: 'ball' });
     },
 
+    /** Fija desde qué punto de su ruta lanza un jugador (null = por tiempo). */
+    setPassOrigin(fromId, punto, indice = null) {
+      const play = getPlay();
+      if (!play) return;
+      update((s) => {
+        const p = s.playbook.plays.find((x) => x.id === s.playId);
+        if (!p || !p.ball) return;
+        const legs = (p.ball.passes || []).map((l) => {
+          if (l.fromId !== fromId) return l;
+          const limpio = { ...l };
+          delete limpio.fromPoint;
+          delete limpio.fromIndex;
+          if (punto) {
+            limpio.fromPoint = { x: Number(punto.x), y: Number(punto.y) };
+            if (Number.isInteger(indice)) limpio.fromIndex = indice;
+          }
+          return limpio;
+        });
+        p.ball = { ...p.ball, passes: legs };
+      }, { reason: 'ball' });
+    },
+
     /** Quita los pases que lanza un jugador. */
     removePassFrom(fromId) {
       const play = getPlay();

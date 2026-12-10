@@ -217,6 +217,42 @@ function menuPaseDesde(playerId, ancla) {
   ]);
 }
 
+/** Menú: desde qué punto de su ruta sale el pase. */
+function menuSalidaPase(playerId, ancla) {
+  const play = store.getPlay();
+  if (!play) return;
+  const jugador = play.players.find((p) => p.id === playerId);
+  if (!jugador) return;
+  const legs = passesOf(play);
+  const leg = legs.find((l) => l.fromId === playerId);
+  const ruta = Array.isArray(jugador.path) ? jugador.path : [];
+  const elige = (punto, indice) => () => store.actions.setPassOrigin(playerId, punto, indice);
+  const filas = [
+    {
+      label: 'Por tiempo (según el lanzamiento)',
+      checked: !leg?.fromPoint,
+      onClick: elige(null, null),
+    },
+    '-',
+    {
+      label: 'Inicio de la ruta',
+      hint: 'donde está colocado',
+      checked: leg?.fromPoint && Math.abs(leg.fromPoint.x - jugador.pos.x) < 0.01 && Math.abs(leg.fromPoint.y - jugador.pos.y) < 0.01,
+      onClick: elige({ x: jugador.pos.x, y: jugador.pos.y }, -1),
+    },
+    ...ruta.map((punto, i) => ({
+      label: i === ruta.length - 1 ? 'Final de la ruta' : `Punto ${i + 1}`,
+      hint: `${punto.x.toFixed(1)}, ${punto.y.toFixed(1)}`,
+      checked: Number.isInteger(leg?.fromIndex) && leg.fromIndex === i,
+      onClick: elige({ x: punto.x, y: punto.y }, i),
+    })),
+  ];
+  if (!ruta.length) {
+    filas.push('-', { label: 'Este jugador no tiene ruta dibujada', disabled: true });
+  }
+  popupMenu(ancla, filas);
+}
+
 /** Menú: quién le lanza el pase a este jugador. */
 function menuReceptorDe(playerId, ancla) {
   const play = store.getPlay();
@@ -894,6 +930,14 @@ function playerActionItems(id, ancla) {
             label: 'Recibe de…',
             icon: 'undo',
             onClick: () => menuReceptorDe(id, ancla),
+          }
+        : null,
+      isOff && legsDelJugador(play, id).length
+        ? {
+            label: 'Salida del pase…',
+            icon: 'target',
+            hint: 'elige el punto de la ruta',
+            onClick: () => menuSalidaPase(id, ancla),
           }
         : null,
       isOff && legsDelJugador(play, id).length
