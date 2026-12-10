@@ -4,6 +4,7 @@ import { playSubtitle } from './model.js';
 import { icon } from './icons.js';
 import { h, escapeHTML, popupMenu, confirmDialog, promptDialog, toast } from './ui.js';
 import { openFolderMenu, crearCarpetaConJugadas, makeDropTarget, makeDraggablePlay } from './folder-picker.js';
+import { importarJugadasDeImagenes } from './trace-import.js';
 
 export function createLibrary({ root, store, actions }) {
   let query = '';
@@ -96,6 +97,11 @@ let folderBar = null; // barra de carpetas (se crea en buildShell)
         label: 'Nueva defensa',
         icon: 'layers',
         onClick: () => store.actions.addPlay('defense'),
+      },
+      {
+        label: 'Importar jugadas desde imágenes…',
+        icon: 'camera',
+        onClick: () => importarJugadasDeImagenes({ store }),
       },
       '-',
       {

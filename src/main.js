@@ -30,6 +30,7 @@ import { initNative, isAndroidApp, isWindowsApp, shareText } from './native.js';
 import { ensureTermsAccepted, viewTerms, isAccepted, openTermsDialog } from './terms.js';
 import { openLegalDialog } from './legal-ui.js';
 import { abrirCalco } from './trace-ui.js';
+import { importarJugadasDeImagenes } from './trace-import.js';
 import { puntosAYardas } from './trace-detect.js';
 import { fieldRectPx } from './renderer.js';
 import { pxToField } from './field.js';
@@ -768,6 +769,16 @@ function openPrintSection(opts = {}) {
 
 let calcoAbierto = false;
 
+/** Importa una o varias imágenes: cada una se convierte en una jugada. */
+function importarImagenes() {
+  importarJugadasDeImagenes({
+    store,
+    onDone: () => {
+      scheduleRender({ library: true, field: true, inspector: true });
+    },
+  });
+}
+
 /** Jugadores de la jugada actual (copia viva del store). */
 function colleccionJugadores() {
   return store.getPlay()?.players || [];
@@ -1068,6 +1079,7 @@ function openMainMenu(anchor) {
         if (name) store.actions.renamePlaybook(name);
       },
     },
+    { label: 'Importar jugadas desde imágenes…', icon: 'layers', onClick: () => importarImagenes() },
     { label: 'Calcar desde una foto…', icon: 'camera', onClick: () => calcarDesdeFoto() },
     { label: 'Mostrar u ocultar la foto', icon: 'eye', onClick: () => alternarFotoCalco() },
     '-',

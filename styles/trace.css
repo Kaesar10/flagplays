@@ -194,3 +194,60 @@
     font-size: 13px;
   }
 }
+
+
+/* ============================================================================
+   IMPORTAR JUGADAS DESDE IMÁGENES (por lotes)
+   ============================================================================ */
+.ti {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ti-summary {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--accent, #b4f13f);
+  font-family: var(--mono, monospace);
+}
+.ti-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 46dvh;
+  overflow-y: auto;
+}
+.ti-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--glass-line, rgba(255, 255, 255, 0.1));
+}
+.ti-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--tx-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ti-state {
+  font-size: 11px;
+  font-family: var(--mono, monospace);
+  color: var(--tx-3);
+  white-space: nowrap;
+}
+.ti-state.is-working {
+  color: var(--tx-2);
+}
+.ti-state.is-ok {
+  color: var(--ok, #57d98a);
+}
+.ti-state.is-error {
+  color: var(--danger, #ff5d5d);
+}
