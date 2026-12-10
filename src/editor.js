@@ -1,7 +1,7 @@
 // Editor interactivo del campo: selección, arrastre, dibujo de rutas y atajos.
 import { fieldToPx, makeView, pxToField, clampToField, snapYard } from './field.js';
 import { playToSVG, computePlayDuration } from './renderer.js';
-import { createPlayer, ROLES, passesOf } from './model.js';
+import { createPlayer, ROLES, passesOf, startPos } from './model.js';
 import { h, toast, popupMenu, escapeHTML, promptDialog } from './ui.js';
 import { getRoute, ROUTES } from './presets.js';
 import { icon } from './icons.js';
@@ -116,7 +116,9 @@ export function createEditor({ svg, stage, store, onSelectionChange }) {
       const play = store.getPlay();
       const p = play?.players.find((x) => x.id === drawing.playerId);
       if (p) {
-        const last = p.path?.length ? p.path[p.path.length - 1] : p.pos;
+      const campo = drawing?.kind === 'motion' ? 'motion' : 'path';
+      const lista = p[campo];
+      const last = lista?.length ? lista[lista.length - 1] : campo === 'motion' ? p.pos : startPos(p);
         const a = fieldToPx(last, view);
         const b = fieldToPx(preview, view);
         out.push(
@@ -441,24 +443,23 @@ function menuReceptorDe(playerId, ancla) {
     if (esOff) {
       ctxBar.append(
         ctxBtn({ label: 'Mover', icono: 'cursor', onClick: () => setTool('select') }),
-        ctxBtn({
-          label: uno.pathType === 'motion' && uno.path?.length ? 'Motion' : 'Ruta',
+ctxBtn({
+          label: uno.path?.length ? 'Ruta ✓' : 'Ruta',
           icono: 'route',
           primary: !uno.path?.length,
+          title: 'Dibujar la ruta (después del snap)',
           onClick: () => {
-            store.actions.updatePlayer(uno.id, { pathType: 'route' });
             setTool('route');
-            startDrawing(uno.id);
+            startDrawing(uno.id, 'route');
           },
         }),
         ctxBtn({
-          label: 'Motion',
+          label: uno.motion?.length ? 'Motion ✓' : 'Motion',
           icono: 'redo',
           title: 'Dibujar el movimiento antes del snap',
           onClick: () => {
-            store.actions.updatePlayer(uno.id, { pathType: 'motion', path: null });
             setTool('route');
-            startDrawing(uno.id);
+            startDrawing(uno.id, 'motion');
           },
         }),
         ctxBtn({
@@ -935,32 +936,29 @@ function playerActionItems(id, ancla) {
     const isOff = player.team === 'offense';
     const esObjetivo = play.ball?.targetId === id;
     const tieneRuta = !!player.path?.length;
-    const esMotion = player.pathType === 'motion';
+    const tieneMotion = !!player.motion?.length;
 
     const items = [
-      {
-        label: esMotion ? 'Seguir dibujando el motion' : tieneRuta ? 'Seguir dibujando la ruta' : 'Dibujar ruta',
-        icon: 'route',
-        hint: 'R',
-        onClick: () => {
-          store.actions.updatePlayer(id, { pathType: isOff ? 'route' : 'rush' });
-          setTool('route');
-          startDrawing(id);
+{
+          label: tieneRuta ? 'Seguir dibujando la ruta' : 'Dibujar ruta',
+          icon: 'route',
+          hint: 'R',
+          onClick: () => {
+            setTool('route');
+            startDrawing(id, 'route');
+          },
         },
-      },
-      isOff
-        ? {
-            label: 'Dibujar motion',
-            icon: 'flip',
-            hint: 'antes del snap',
-            onClick: () => {
-              store.actions.updatePlayer(id, { pathType: 'motion', path: null });
-              setTool('route');
-              startDrawing(id);
-              toast('Dibuja el movimiento previo al snap');
-            },
-          }
-        : null,
+        isOff
+          ? {
+              label: tieneMotion ? 'Seguir dibujando el motion' : 'Dibujar motion',
+              icon: 'redo',
+              hint: 'antes del snap',
+              onClick: () => {
+                setTool('route');
+                startDrawing(id, 'motion');
+              },
+            }
+          : null,
       isOff
         ? {
             label: 'Lanza a…',
@@ -1021,6 +1019,14 @@ function playerActionItems(id, ancla) {
             onClick: () => store.actions.updatePlayer(id, { path: null }),
           }
         : null,
+        tieneMotion
+          ? {
+              label: 'Borrar motion',
+              icon: 'x',
+              danger: true,
+              onClick: () => store.actions.updatePlayer(id, { motion: null }),
+            }
+          : null,
       '-',
       isOff && player.role !== 'qb'
         ? {
@@ -1144,15 +1150,16 @@ function playerActionItems(id, ancla) {
   }
 
   // ---------- dibujo de rutas ----------
-  function startDrawing(playerId) {
+  function startDrawing(playerId, kind = 'route') {
     const play = store.getPlay();
     const player = play?.players.find((p) => p.id === playerId);
     if (!player) return;
     store.begin();
-    if (!player.path || player.path.length === 0) {
-      store.actions.updatePlayer(playerId, { path: [] }, { history: false });
+    const campo = kind === 'motion' ? 'motion' : 'path';
+    if (!Array.isArray(player[campo])) {
+      store.actions.updatePlayer(playerId, { [campo]: [] }, { history: false });
     }
-    drawing = { playerId };
+    drawing = { playerId, kind: campo };
     preview = null;
     selectPlayers([playerId]);
     updateHint();
@@ -1163,23 +1170,28 @@ function playerActionItems(id, ancla) {
     const play = store.getPlay();
     const player = play?.players.find((p) => p.id === playerId);
     if (!player) return;
+    const campo = drawing?.kind === 'motion' ? 'motion' : 'path';
     const pt = maybeSnap(rawPt);
-    const path = player.path ? player.path.slice() : [];
-    const prev = path.length ? path[path.length - 1] : player.pos;
+    const path = Array.isArray(player[campo]) ? player[campo].slice() : [];
+    const prev = path.length
+      ? path[path.length - 1]
+      : campo === 'motion'
+        ? player.pos
+        : startPos(player);
     const dx = pt.x - prev.x;
     const dy = pt.y - prev.y;
     if (Math.hypot(dx, dy) < 0.4) return;
     // Curva suave si el giro es pronunciado: mejora la pinta del diagrama
     if (path.length && Math.hypot(dx, dy) > 1.2) {
       const lastIdx = path.length - 1;
-      const before = lastIdx === 0 ? player.pos : path[lastIdx - 1];
+      const before = lastIdx === 0 ? prev : path[lastIdx - 1];
       const prevDx = path[lastIdx].x - before.x;
       const prevDy = path[lastIdx].y - before.y;
       const angle = Math.abs(Math.atan2(prevDx * dy - prevDy * dx, prevDx * dx + prevDy * dy));
       if (angle > 0.75) path[lastIdx] = { ...path[lastIdx], curve: 'smooth' };
     }
     path.push({ x: pt.x, y: pt.y, curve: 'line' });
-    store.actions.updatePlayer(playerId, { path }, { history: false });
+    store.actions.updatePlayer(playerId, { [campo]: path }, { history: false });
     render();
     updateHint();
   }
@@ -1187,9 +1199,11 @@ function playerActionItems(id, ancla) {
   function removeLastPoint() {
     const play = store.getPlay();
     const player = play?.players.find((p) => p.id === drawing?.playerId);
-    if (!player?.path?.length) return;
-    const path = player.path.slice(0, -1);
-    store.actions.updatePlayer(player.id, { path }, { history: false });
+    const campo = drawing?.kind === 'motion' ? 'motion' : 'path';
+    const actual = player?.[campo];
+    if (!actual?.length) return;
+    const path = actual.slice(0, -1);
+    store.actions.updatePlayer(player.id, { [campo]: path }, { history: false });
     render();
     updateHint();
   }
@@ -1197,19 +1211,27 @@ function playerActionItems(id, ancla) {
   function finishDrawing() {
     if (!drawing) return;
     const id = drawing.playerId;
+    const campo = drawing.kind === 'motion' ? 'motion' : 'path';
     const play = store.getPlay();
     const player = play?.players.find((p) => p.id === id);
     drawing = null;
     preview = null;
     updateHint();
-    if (player && (!player.path || player.path.length === 0)) {
-      store.actions.updatePlayer(id, { path: null }, { history: false });
+    if (player && (!player[campo] || player[campo].length === 0)) {
+      store.actions.updatePlayer(id, { [campo]: null }, { history: false });
     }
     // Autoselecciona al receptor si es una jugada de pase y no hay target
-    if (player && play && !play.ball?.targetId && player.team === 'offense' && player.role !== 'qb') {
+    if (
+      player &&
+      play &&
+      campo === 'path' &&
+      !play.ball?.targetId &&
+      player.team === 'offense' &&
+      player.role !== 'qb'
+    ) {
       store.actions.setBall({ targetId: player.id }, { history: false });
     }
-    store.end('route');
+    store.end(campo);
     setTool('select');
     render();
   }

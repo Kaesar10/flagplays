@@ -73,6 +73,8 @@ export function createPlayer(partial = {}) {
     role,
     number: partial.number ?? '',
     path: Array.isArray(partial.path) && partial.path.length ? partial.path.map(normPt) : null,
+  // Movimiento antes del snap, independiente de la ruta.
+  motion: Array.isArray(partial.motion) && partial.motion.length ? partial.motion.map(normPt) : null,
     pathType: partial.pathType || (partial.team === 'defense' ? 'rush' : 'route'),
     assignment: partial.assignment ?? null,
     style: compactStyle(partial.style),
@@ -446,6 +448,16 @@ export function throwerOf(play) {
     if (p) return p;
   }
   return players.find((p) => p.team === 'offense' && p.role === 'qb') || null;
+}
+
+/** Punto de salida real del jugador: donde acaba su motion o su posición. */
+export function startPos(player) {
+  const motion = player?.motion;
+  if (Array.isArray(motion) && motion.length) {
+    const ultimo = motion[motion.length - 1];
+    return { x: Number(ultimo.x) || 0, y: Number(ultimo.y) || 0 };
+  }
+  return { x: Number(player?.pos?.x) || 0, y: Number(player?.pos?.y) || 0 };
 }
 
 /** Cuántos jugadores tiene cada tipo en una jugada. */

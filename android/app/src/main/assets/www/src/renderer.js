@@ -1,7 +1,7 @@
 // Renderer SVG de FlagPlays. Genera cadenas SVG puras (sin DOM) para poder
 // usarse en el editor, en la exportación a PNG y en la impresión.
 import { fieldToPx, makeView, pathLength } from './field.js';
-import { PATH_TYPES, ROLES, passesOf, throwerOf } from './model.js';
+import { PATH_TYPES, ROLES, passesOf, throwerOf, startPos } from './model.js';
 import {
   DEFAULT_APPEARANCE,
   FIELD_THEMES,
@@ -51,8 +51,12 @@ export function computePlayDuration(play) {
   let maxYards = 0;
   for (const p of play.players || []) {
     if (p.team !== 'offense') continue;
+    const salida = startPos(p);
+    if (p.motion && p.motion.length) {
+      maxYards = Math.max(maxYards, pathLength(p.motion, p.pos));
+    }
     if (p.path && p.path.length) {
-      maxYards = Math.max(maxYards, pathLength(p.path, p.pos));
+      maxYards = Math.max(maxYards, pathLength(p.path, salida));
     }
   }
   if (!maxYards) return 1.8;
@@ -70,14 +74,18 @@ function progressAt(player, t, duration) {
 
 /** Posición de un jugador en el instante t (yardas). */
 export function playerAtTime(player, t, duration) {
-  if (!player.path || !player.path.length) return { ...player.pos };
+  if (!player.path || !player.path.length) {
+    // Sin ruta, al menos sigue el motion si lo tiene.
+    return Array.isArray(player.motion) && player.motion.length ? { ...player.motion.at(-1) } : { ...player.pos };
+  }
   return pointAt(player, progressAt(player, t, duration));
 }
 
 /** Punto sobre la ruta del jugador a una fracción 0..1. */
 export function pointAt(player, f) {
-  const pts = [player.pos, ...player.path];
-  if (pts.length < 2) return { ...player.pos };
+  const salida = startPos(player);
+  const pts = [salida, ...player.path];
+  if (pts.length < 2) return { ...salida };
   const segLens = [];
   let total = 0;
   for (let i = 1; i < pts.length; i++) {
@@ -102,7 +110,7 @@ export function pointAt(player, f) {
 
 /** Puntos de la ruta en píxeles, incluyendo la posición inicial. */
 export function pathPointsPx(player, view) {
-  const raw = [{ ...player.pos }, ...(player.path || [])];
+  const raw = [{ ...startPos(player) }, ...(player.path || [])];
   return raw.map((p) => fieldToPx(p, view));
 }
 
@@ -316,13 +324,31 @@ function routeLayer(play, view, th, opts) {
   const ap = normalizeAppearance(opts.appearance);
   const baseW = Math.max(1.6, Math.min(3.4, view.ppy * 0.14));
   const dim = opts.dimRoutes === true;
+  // Primero los movimientos previos al snap: dashed y en color apagado.
+  for (const p of play.players || []) {
+    if (!p.motion || !p.motion.length) continue;
+    const raw = [{ ...p.pos }, ...p.motion];
+    const px = raw.map((pt) => fieldToPx(pt, view));
+    const flags = [false, ...p.motion.map((pt) => pt.curve === 'smooth')];
+    const d = routeD(px, flags);
+    const w = n(baseW * 0.85);
+    out.push(
+      `<path d="${d}" fill="none" stroke="${th.routeDim}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="7 5" opacity="${dim ? 0.4 : 0.85}"/>`
+    );
+    const last = px[px.length - 1];
+    const prev = px[px.length - 2] || px[0];
+    const angle = Math.atan2(last.y - prev.y, last.x - prev.x);
+    out.push(arrowHead(last, angle, Math.max(5, Number(w) * 2.8), th.routeDim));
+    out.push(`<circle cx="${n(px[0].x)}" cy="${n(px[0].y)}" r="${n(Math.max(1.4, Number(w) * 0.8))}" fill="${th.routeDim}"/>`);
+  }
+
   for (const p of play.players || []) {
     if (!p.path || !p.path.length) continue;
     const px = pathPointsPx(p, view);
     const flags = [false, ...p.path.map((pt) => pt.curve === 'smooth')];
     const d = routeD(px, flags);
     const isDef = p.team === 'defense';
-    const isMotion = p.pathType === 'motion';
+    const isMotion = false;
     const rs = resolveRouteStyle(p, ap, isDef);
     const sw = n(baseW * (rs.width || 1));
 

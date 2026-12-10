@@ -5,11 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FlagPlays — Diseña, anima y simula tus jugadas de flag football</title>
   <meta name="description" content="Pizarra y libreta de jugadas de flag football. Diseña, anima, simula e imprime jugadas. Sin cuenta y sin instalar nada.">
+  <meta name="theme-color" content="#0e1f14">
   <link rel="stylesheet" href="landing.css">
 </head>
 <body>
   <header class="topbar">
-    <span class="logo">Flag<span>Plays</span></span>
+    <span class="logo">
+      <svg class="logo-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M6.5 21V3" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+        <path d="M6.5 4.2h11.8l-2.9 4.3 2.9 4.3H6.5z" fill="currentColor"/>
+      </svg>
+      Flag<span>Plays</span>
+    </span>
     <nav class="nav">
       <a href="#demo">Demo</a>
       <a href="#caracteristicas">Características</a>
@@ -19,51 +26,208 @@
   </header>
 
   <section class="hero">
-    <h1>Diseña, anima y simula tus jugadas de <em>flag football</em></h1>
-    <p class="subtitulo">Pizarra táctica con animación, defensa que reacciona, árboles de rutas, muñequeras para imprimir y app para Windows y Android. Sin cuenta y sin instalar nada.</p>
-    <div class="cta">
-      <a class="btn btn-primario" href="#demo">Probar la demo</a>
-      <a class="btn btn-secundario" href="#precios">Comprar licencia</a>
+    <div class="banderines" aria-hidden="true">
+      <svg viewBox="0 0 1200 46" preserveAspectRatio="none" focusable="false">
+        <path d="M0 5H1200" stroke="#2b5c3b" stroke-width="2" fill="none"/>
+        <path class="banderin b1" d="M20 7h58l-29 33z"/>
+        <path class="banderin b2" d="M112 7h58l-29 33z"/>
+        <path class="banderin b3" d="M204 7h58l-29 33z"/>
+        <path class="banderin b1" d="M296 7h58l-29 33z"/>
+        <path class="banderin b2" d="M388 7h58l-29 33z"/>
+        <path class="banderin b3" d="M480 7h58l-29 33z"/>
+        <path class="banderin b1" d="M572 7h58l-29 33z"/>
+        <path class="banderin b2" d="M664 7h58l-29 33z"/>
+        <path class="banderin b3" d="M756 7h58l-29 33z"/>
+        <path class="banderin b1" d="M848 7h58l-29 33z"/>
+        <path class="banderin b2" d="M940 7h58l-29 33z"/>
+        <path class="banderin b3" d="M1032 7h58l-29 33z"/>
+        <path class="banderin b1" d="M1124 7h58l-29 33z"/>
+      </svg>
+    </div>
+
+    <div class="hero-wrap">
+      <div class="hero-texto">
+        <h1>Diseña, anima y simula tus jugadas de <em>flag football</em></h1>
+        <p class="subtitulo">Pizarra táctica con animación, defensa que reacciona, árboles de rutas, muñequeras para imprimir y app para Windows y Android. Sin cuenta y sin instalar nada.</p>
+        <div class="cta">
+          <a class="btn btn-primario" href="#demo">Probar la demo</a>
+          <a class="btn btn-secundario" href="#precios">Comprar licencia</a>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <svg class="campo" viewBox="0 0 520 440" focusable="false">
+          <defs>
+            <linearGradient id="cesped" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#1b4529"/>
+              <stop offset="1" stop-color="#091710"/>
+            </linearGradient>
+            <radialGradient id="foco" cx="50%" cy="0%" r="78%">
+              <stop offset="0" stop-color="#9ef01a" stop-opacity=".24"/>
+              <stop offset="1" stop-color="#9ef01a" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="rutaOf" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#9ef01a"/>
+              <stop offset="1" stop-color="#d9ff6b"/>
+            </linearGradient>
+          </defs>
+
+          <rect x="16" y="16" width="488" height="408" rx="20" fill="url(#cesped)"/>
+          <rect x="16" y="16" width="488" height="408" rx="20" fill="url(#foco)"/>
+
+          <g stroke="#ffffff" stroke-opacity=".085" stroke-width="1.4">
+            <path d="M16 70h488"/>
+            <path d="M16 108h488"/>
+            <path d="M16 146h488"/>
+            <path d="M16 184h488"/>
+            <path d="M16 222h488"/>
+            <path d="M16 260h488"/>
+            <path d="M16 298h488"/>
+            <path d="M16 336h488"/>
+            <path d="M16 374h488"/>
+          </g>
+          <g stroke="#ffffff" stroke-opacity=".16" stroke-width="1.4">
+            <path d="M28 64v12M28 102v12M28 140v12M28 178v12M28 216v12M28 254v12M28 292v12M28 330v12M28 368v12"/>
+            <path d="M492 64v12M492 102v12M492 140v12M492 178v12M492 216v12M492 254v12M492 292v12M492 330v12M492 368v12"/>
+          </g>
+          <rect x="16" y="16" width="488" height="408" rx="20" fill="none" stroke="#2b5c3b" stroke-width="2"/>
+
+          <g stroke="#7dd3fc" stroke-opacity=".55" stroke-width="2" stroke-dasharray="6 7" stroke-linecap="round" fill="none">
+            <path d="M120 254q46-26 96 0"/>
+            <path d="M212 216q50-28 100 4"/>
+            <path d="M300 264q46-26 96-4"/>
+          </g>
+
+          <g class="rutas" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <path class="ruta r1" pathLength="1" d="M110 384L110 300L172 262L236 214" stroke="url(#rutaOf)" stroke-width="3.4"/>
+            <path class="ruta r2" pathLength="1" d="M196 384L196 332L150 288L118 226" stroke="url(#rutaOf)" stroke-width="3.4"/>
+            <path class="ruta r3" pathLength="1" d="M282 384L282 314L344 268L414 218" stroke="url(#rutaOf)" stroke-width="3.4"/>
+            <path class="ruta r4" pathLength="1" d="M370 384L370 330L318 292L286 246" stroke="url(#rutaOf)" stroke-width="3.4" stroke-opacity=".8"/>
+          </g>
+
+          <g class="defensas">
+            <circle cx="150" cy="300" r="7" fill="#0b1a11" stroke="#7dd3fc" stroke-width="3"/>
+            <circle cx="252" cy="272" r="7" fill="#0b1a11" stroke="#7dd3fc" stroke-width="3"/>
+            <circle cx="344" cy="288" r="7" fill="#0b1a11" stroke="#7dd3fc" stroke-width="3"/>
+            <circle cx="200" cy="238" r="7" fill="#0b1a11" stroke="#7dd3fc" stroke-width="3"/>
+          </g>
+
+          <g class="jugadores">
+            <circle cx="110" cy="384" r="9" fill="#9ef01a" stroke="#0b1a11" stroke-width="3"/>
+            <circle cx="196" cy="384" r="9" fill="#9ef01a" stroke="#0b1a11" stroke-width="3"/>
+            <circle cx="282" cy="384" r="9" fill="#9ef01a" stroke="#0b1a11" stroke-width="3"/>
+            <circle cx="370" cy="384" r="9" fill="#9ef01a" stroke="#0b1a11" stroke-width="3"/>
+            <circle cx="196" cy="406" r="9" fill="#e8f5eb" stroke="#0b1a11" stroke-width="3"/>
+          </g>
+
+          <g class="balon" transform="translate(243 205) rotate(-28)">
+            <ellipse rx="15" ry="9.5" fill="#b06a35"/>
+            <path d="M-6 0h12" stroke="#f6e7d8" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M-2-3v6M2-3v6M6-3v6" stroke="#f6e7d8" stroke-width="1.4" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </div>
     </div>
   </section>
 
   <section id="demo" class="demo">
     <p class="nota-demo">Prueba real de la app, sin instalar nada</p>
-    <iframe src="/" title="Prueba FlagPlays"></iframe>
+    <div class="marco-demo">
+      <div class="marco-barra" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <iframe src="/" title="Prueba FlagPlays"></iframe>
+    </div>
   </section>
 
   <section id="caracteristicas" class="caracteristicas">
-    <h2>Todo lo que necesitas en el campo y en la pizarra</h2>
+    <h2 class="reveal">Todo lo que necesitas en el campo y en la pizarra</h2>
     <div class="grid">
       <figure class="reveal">
         <img src="../docs/captura-editor.png" alt="Editor de jugadas de FlagPlays">
-        <figcaption><strong>Editor de jugadas</strong> — arrastra jugadores a media yarda, dibuja rutas punto a punto y usa 28 rutas de la biblioteca con un clic.</figcaption>
+        <figcaption>
+          <span class="icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/>
+              <path d="M14 7l3 3"/>
+            </svg>
+          </span>
+          <span class="fig-texto"><strong>Editor de jugadas</strong> — arrastra jugadores a media yarda, dibuja rutas punto a punto y usa 28 rutas de la biblioteca con un clic.</span>
+        </figcaption>
       </figure>
       <figure class="reveal">
         <img src="../docs/captura-personalizacion.png" alt="Personalización de colores y temas">
-        <figcaption><strong>Personalización total</strong> — colores por jugador, temas de campo y controles globales para que el diagrama se imprima legible.</figcaption>
+        <figcaption>
+          <span class="icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M5 6h14M5 12h14M5 18h14"/>
+              <circle cx="9" cy="6" r="2.2"/>
+              <circle cx="15" cy="12" r="2.2"/>
+              <circle cx="8" cy="18" r="2.2"/>
+            </svg>
+          </span>
+          <span class="fig-texto"><strong>Personalización total</strong> — colores por jugador, temas de campo y controles globales para que el diagrama se imprima legible.</span>
+        </figcaption>
       </figure>
       <figure class="reveal">
         <img src="../docs/captura-analisis.png" alt="Análisis de una jugada">
-        <figcaption><strong>Animación y simulación</strong> — reproduce las rutas con el balón y deja que la defensa reaccione y te diga el resultado de la jugada.</figcaption>
+        <figcaption>
+          <span class="icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <circle cx="12" cy="12" r="8.2"/>
+              <path d="M10.3 8.8l5.2 3.2-5.2 3.2z"/>
+            </svg>
+          </span>
+          <span class="fig-texto"><strong>Animación y simulación</strong> — reproduce las rutas con el balón y deja que la defensa reaccione y te diga el resultado de la jugada.</span>
+        </figcaption>
       </figure>
       <figure class="reveal">
         <img src="../docs/captura-arbol.png" alt="Editor de árboles de rutas">
-        <figcaption><strong>Árbol de rutas</strong> — diagrama de progresión con plantillas, reordenación arrastrando y exportación a PDF vectorial.</figcaption>
+        <figcaption>
+          <span class="icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <circle cx="12" cy="5" r="2.2"/>
+              <circle cx="6" cy="19" r="2.2"/>
+              <circle cx="18" cy="19" r="2.2"/>
+              <path d="M12 7.2v4.3M12 11.5H6V16.8M12 11.5h6v5.3"/>
+            </svg>
+          </span>
+          <span class="fig-texto"><strong>Árbol de rutas</strong> — diagrama de progresión con plantillas, reordenación arrastrando y exportación a PDF vectorial.</span>
+        </figcaption>
       </figure>
       <figure class="reveal">
         <img src="../docs/captura-windows.png" alt="App nativa de Windows">
-        <figcaption><strong>App nativa de Windows</strong> — doble clic, sin servidor, sin internet y sin pedir administrador.</figcaption>
+        <figcaption>
+          <span class="icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
+              <path d="M4 6.2l7.1-1v6.6H4z"/>
+              <path d="M12.3 5l7.7-1.1v7.9h-7.7z"/>
+              <path d="M4 13h7.1v6.8L4 18.7z"/>
+              <path d="M12.3 13h7.7v8l-7.7-1.1z"/>
+            </svg>
+          </span>
+          <span class="fig-texto"><strong>App nativa de Windows</strong> — doble clic, sin servidor, sin internet y sin pedir administrador.</span>
+        </figcaption>
       </figure>
       <figure class="reveal">
         <img src="../docs/captura-android.png" alt="App para Android">
-        <figcaption><strong>APK para Android</strong> — instálala como una app normal y llévate las jugadas al campo.</figcaption>
+        <figcaption>
+          <span class="icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M7 10.5h10v7.2a1.3 1.3 0 0 1-1.3 1.3H8.3A1.3 1.3 0 0 1 7 17.7z"/>
+              <path d="M7 10.5a5 5 0 0 1 10 0"/>
+              <path d="M9.4 6.4L8.3 4.4M14.6 6.4l1.1-2"/>
+              <path d="M10.3 13.4h.01M13.7 13.4h.01"/>
+            </svg>
+          </span>
+          <span class="fig-texto"><strong>APK para Android</strong> — instálala como una app normal y llévate las jugadas al campo.</span>
+        </figcaption>
       </figure>
     </div>
   </section>
 
   <section id="precios" class="precios">
-    <h2>Precio</h2>
+    <h2 class="reveal">Precio</h2>
     <div class="tarjeta-precio reveal">
       <p class="etiqueta">Licencia única · de por vida</p>
       <p class="precio"><span id="precio-num">29</span> € <span class="lanzamiento">precio de lanzamiento</span></p>
@@ -78,7 +242,7 @@
   </section>
 
   <section id="faq" class="faq">
-    <h2>Preguntas frecuentes</h2>
+    <h2 class="reveal">Preguntas frecuentes</h2>
     <details class="reveal">
       <summary>¿Necesito crear una cuenta?</summary>
       <p>No. Las jugadas se guardan en tu dispositivo. Nada sale de tu equipo.</p>
@@ -102,7 +266,13 @@
   </section>
 
   <footer class="footer">
-    <p>© 2026 FlagPlays</p>
+    <p>
+      <svg class="footer-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M6.5 21V3" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+        <path d="M6.5 4.2h11.8l-2.9 4.3 2.9 4.3H6.5z" fill="currentColor"/>
+      </svg>
+      © 2026 FlagPlays
+    </p>
   </footer>
 
   <script src="landing.js"></script>
