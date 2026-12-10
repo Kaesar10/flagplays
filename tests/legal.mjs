@@ -52,8 +52,12 @@ ok(!/césar|caesar|kaesar|harriers|linces|sailors|federación andaluza/i.test(te
 ok(terminos.includes('sin limitación territorial'), 'la licencia no restringe por territorio ni federación');
 ok(terminos.includes('software libre') || terminos.includes('código abierto'), 'los términos recogen el software libre');
 
+ok(!/gratuit|gratis/i.test(terminos), 'los términos no afirman que la app sea gratis');
+ok(terminos.includes('precio') && terminos.includes('canal de distribución'), 'los términos explican dónde se consulta el precio');
+
 const aviso = legalDocToText(getLegalDoc('aviso-legal')).toLowerCase();
 ok(aviso.includes('lssi'), 'el aviso legal cita la LSSI');
+ok(!/gratuit|gratis/i.test(aviso), 'el aviso legal no habla de gratuidad');
 
 // ---------- páginas publicadas ----------
 for (const doc of LEGAL_DOCS) {

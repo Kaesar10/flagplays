@@ -9,7 +9,7 @@ export const LEGAL_UPDATED = '10 de diciembre de 2026';
 
 /**
  * Datos públicos del proyecto. No se indica ningún dato personal: FlagPlays se
- * distribuye como aplicación gratuita y software libre, sin actividad
+ * distribuye como aplicación y software libre, sin actividad
  * comercial ni prestación de servicios remunerados.
  */
 export const LEGAL_TITULAR = {
@@ -33,7 +33,7 @@ export const LEGAL_DOCS = [
       { t: 'h', text: '1. Responsable del tratamiento' },
       {
         t: 'p',
-        text: 'FlagPlays es una aplicación gratuita y de código abierto para el diseño de jugadas de flag football. No existe actividad comercial, ni cuentas de usuario, ni prestación de servicios remunerados asociada a la aplicación. Para cualquier consulta sobre privacidad puedes utilizar ' +
+        text: 'FlagPlays es una aplicación de código abierto para el diseño de jugadas de flag football. No se crean cuentas de usuario y la aplicación no trata datos de pago: la adquisición, si procede, se tramita íntegramente en la plataforma de distribución correspondiente. Para cualquier consulta sobre privacidad puedes utilizar ' +
           LEGAL_TITULAR.support + '.',
       },
       { t: 'h', text: '2. Datos que se recogen' },
@@ -100,7 +100,7 @@ export const LEGAL_DOCS = [
   {
     id: 'terminos',
     title: 'Términos y condiciones de uso',
-    summary: 'Condiciones generales de uso de la aplicación y derecho de uso gratuito.',
+    summary: 'Condiciones generales de uso de la aplicación y licencia de uso.',
     updated: LEGAL_UPDATED,
     blocks: [
       { t: 'h', text: '1. Objeto y aceptación' },
@@ -111,7 +111,7 @@ export const LEGAL_DOCS = [
       { t: 'h', text: '2. Licencia de uso' },
       {
         t: 'p',
-        text: 'Se concede una licencia de uso gratuita, personal, no exclusiva e intransferible para utilizar FlagPlays con fines deportivos, formativos o de entrenamiento, en cualquier equipo, club, escuela o usuario particular, sin limitación territorial.',
+        text: 'Se concede una licencia de uso, personal, no exclusiva e intransferible para utilizar FlagPlays con fines deportivos, formativos o de entrenamiento, en cualquier equipo, club, escuela o usuario particular, sin limitación territorial.',
       },
       {
         t: 'p',
@@ -129,22 +129,27 @@ export const LEGAL_DOCS = [
           'No retirar los avisos de autoría, licencia o marca del proyecto.',
         ],
       },
-      { t: 'h', text: '4. Versión en desarrollo' },
+      { t: 'h', text: '4. Adquisición y precio' },
+      {
+        t: 'p',
+        text: 'La aplicación se distribuye a través de sus canales oficiales. El precio, la forma de pago y las condiciones de compra, si procede, son las que se muestren en el canal de distribución correspondiente en el momento de la adquisición. La compra se tramita íntegramente en esa plataforma y se rige por sus propias condiciones.',
+      },
+      { t: 'h', text: '5. Versión en desarrollo' },
       {
         t: 'p',
         text: 'La aplicación se encuentra en fase de desarrollo activo. Puede contener errores, cambiar funciones o incorporar mejoras sin previo aviso. No se garantiza que todas las funciones estén disponibles de forma permanente ni que el formato de los archivos exportados se mantenga invariable.',
       },
-      { t: 'h', text: '5. Contenido creado por el usuario' },
+      { t: 'h', text: '6. Contenido creado por el usuario' },
       {
         t: 'p',
         text: 'Las jugadas, formaciones, rutas, notas y cualquier otro contenido que crees son tuyos. No se reclama ningún derecho sobre ellos y permanecen únicamente en tu dispositivo. Eres responsable de su uso y de las copias de seguridad que decidas guardar.',
       },
-      { t: 'h', text: '6. Propiedad intelectual' },
+      { t: 'h', text: '7. Propiedad intelectual' },
       {
         t: 'p',
         text: 'El nombre de la aplicación, su diseño, sus textos, sus iconos y el código fuente de este proyecto pertenecen al proyecto FlagPlays. Las marcas y contenidos de terceros citados (por ejemplo, denominaciones de sistemas de juego o de organizaciones deportivas) pertenecen a sus respectivos titulares. Esta aplicación no está afiliada, patrocinada ni respaldada por ninguna de esas organizaciones.',
       },
-      { t: 'h', text: '7. Garantías y responsabilidad' },
+      { t: 'h', text: '8. Garantías y responsabilidad' },
       {
         t: 'p',
         text: 'La aplicación se ofrece «tal cual» y «según disponibilidad», sin garantía de funcionamiento ininterrumpido ni de ausencia de errores. En la medida permitida por la ley, no se responde de daños indirectos, pérdida de datos derivada de un borrado o de un fallo del dispositivo, ni de las decisiones deportivas tomadas a partir de las jugadas diseñadas con la aplicación.',
@@ -153,17 +158,17 @@ export const LEGAL_DOCS = [
         t: 'p',
         text: 'El usuario es responsable de mantener copias de seguridad de su libreta mediante las exportaciones disponibles.',
       },
-      { t: 'h', text: '8. Actualizaciones y modificaciones' },
+      { t: 'h', text: '9. Actualizaciones y modificaciones' },
       {
         t: 'p',
         text: 'Estos términos pueden actualizarse para reflejar cambios en la aplicación o en la normativa aplicable. La versión vigente será siempre la que muestre la aplicación y, si la modificación es sustancial, se volverá a solicitar su aceptación.',
       },
-      { t: 'h', text: '9. Legislación aplicable y resolución de conflictos' },
+      { t: 'h', text: '10. Legislación aplicable y resolución de conflictos' },
       {
         t: 'p',
         text: 'Estas condiciones se rigen por la legislación española. Cualquier controversia derivada del uso de la aplicación se someterá a los juzgados y tribunales competentes conforme a la normativa aplicable, respetando en todo caso los derechos que la ley reconoce al consumidor.',
       },
-      { t: 'h', text: '10. Aceptación' },
+      { t: 'h', text: '11. Aceptación' },
       {
         t: 'p',
         text: 'Para utilizar FlagPlays debes leer y aceptar estos términos y la política de privacidad.',
@@ -179,7 +184,7 @@ export const LEGAL_DOCS = [
       { t: 'h', text: '1. Identificación' },
       {
         t: 'p',
-        text: 'FlagPlays es un proyecto de software gratuito y de código abierto destinado al diseño de jugadas de flag football. No existe actividad comercial, publicidad ni prestación de servicios remunerados asociada a la aplicación.',
+        text: 'FlagPlays es un proyecto de software y de código abierto destinado al diseño de jugadas de flag football. La aplicación se distribuye a través de sus canales oficiales y no incluye publicidad.',
       },
       { t: 'h', text: '2. Objeto' },
       {
@@ -189,11 +194,11 @@ export const LEGAL_DOCS = [
       { t: 'h', text: '3. Condiciones de acceso y uso' },
       {
         t: 'p',
-        text: 'En cumplimiento de la Ley 34/2002, de 11 de julio, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), se informa de que esta aplicación no presta servicios de la sociedad de la información de carácter comercial ni realiza actividad económica.',
+        text: 'En cumplimiento de la Ley 34/2002, de 11 de julio, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), se informa de que la aplicación se distribuye a través de plataformas de terceros y de este sitio. Las condiciones y el precio de adquisición, si procede, son las que se muestren en el canal de distribución correspondiente.',
       },
       {
         t: 'p',
-        text: 'El acceso a la aplicación es libre y gratuito y no requiere registro. El usuario se compromete a hacer un uso diligente y lícito de la aplicación y de los materiales que genere con ella, conforme a los términos y condiciones de uso.',
+        text: 'El acceso a la aplicación es no requiere registro. El usuario se compromete a hacer un uso diligente y lícito de la aplicación y de los materiales que genere con ella, conforme a los términos y condiciones de uso.',
       },
       { t: 'h', text: '4. Propiedad intelectual e industrial' },
       {
@@ -230,7 +235,7 @@ export const LEGAL_DOCS = [
       { t: 'h', text: '1. Licencia de uso' },
       {
         t: 'p',
-        text: 'Se concede una licencia gratuita, personal, no exclusiva e intransferible para usar FlagPlays con fines deportivos, formativos o de entrenamiento. La licencia no comprende la explotación comercial de la aplicación.',
+        text: 'Se concede una licencia de uso, personal, no exclusiva e intransferible para usar FlagPlays con fines deportivos, formativos o de entrenamiento. La licencia no comprende la explotación comercial de la aplicación por parte del usuario.',
       },
       { t: 'h', text: '2. Código abierto' },
       {
@@ -243,7 +248,7 @@ export const LEGAL_DOCS = [
       {
         t: 'ul',
         items: [
-          'Vender la aplicación o cobrar por su distribución.',
+          'Redistribuir la aplicación o comercializarla fuera de los canales oficiales.',
           'Retirar los avisos de autoría o de licencia.',
           'Presentar el proyecto como un producto propio.',
         ],

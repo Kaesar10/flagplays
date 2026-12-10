@@ -5,7 +5,7 @@ import { h, modal, escapeHTML, toast } from './ui.js';
 import { icon } from './icons.js';
 
 /** Si cambias los términos, sube este número: volverá a pedir la aceptación. */
-export const TERMS_VERSION = 2;
+export const TERMS_VERSION = 3;
 
 const STORAGE_KEY = 'flagplays.terms.v1';
 
@@ -14,8 +14,9 @@ const STORAGE_KEY = 'flagplays.terms.v1';
  * Redactado en tono formal, sin datos personales ni referencias a clubes.
  */
 export const TERMS_PARAGRAPHS = [
-  'FlagPlays es una aplicación gratuita para diseñar, guardar y exportar jugadas de flag football. La instalación, el acceso o el uso de la aplicación implican la aceptación de estos términos en su versión vigente. Si no estás de acuerdo con ellos, no uses la aplicación.',
-  'Se concede una licencia de uso gratuita, personal, no exclusiva e intransferible para utilizar la aplicación con fines deportivos, formativos o de entrenamiento, en cualquier equipo, club, escuela o usuario particular, sin limitación territorial.',
+  'FlagPlays es una aplicación para diseñar, guardar y exportar jugadas de flag football. La instalación, el acceso o el uso de la aplicación implican la aceptación de estos términos en su versión vigente. Si no estás de acuerdo con ellos, no uses la aplicación.',
+  'Se concede una licencia de uso personal, no exclusiva e intransferible para utilizar la aplicación con fines deportivos, formativos o de entrenamiento, en cualquier equipo, club, escuela o usuario particular, sin limitación territorial.',
+  'La aplicación se distribuye a través de sus canales oficiales. El precio, la forma de pago y las condiciones de compra, si procede, son las que se muestren en el canal de distribución correspondiente en el momento de la adquisición.',
   'La aplicación se distribuye como software libre. El código fuente está publicado en el repositorio público del proyecto y puede consultarse, modificarse y reutilizarse conforme a la licencia que figure en él, conservando los avisos de autoría y de licencia.',
   'El usuario se compromete a hacer un uso lícito y diligente de la aplicación: no utilizarla para actividades ilícitas, no presentarla como un producto propio y no redistribuirla con fines comerciales.',
   'La aplicación se encuentra en fase de desarrollo activo. Puede contener errores, cambiar funciones o incorporar mejoras sin previo aviso, y no se garantiza la disponibilidad permanente de todas las funciones.',
