@@ -1,6 +1,6 @@
 // Editor interactivo del campo: selección, arrastre, dibujo de rutas y atajos.
 import { fieldToPx, makeView, pxToField, clampToField, snapYard } from './field.js';
-import { playToSVG, computePlayDuration } from './renderer.js';
+import { playToSVG, computePlayDuration, viewForPlay } from './renderer.js';
 import { createPlayer, ROLES, passesOf, startPos } from './model.js';
 import { h, toast, popupMenu, escapeHTML, promptDialog } from './ui.js';
 import { getRoute, ROUTES } from './presets.js';
@@ -41,15 +41,51 @@ export function createEditor({ svg, stage, store, onSelectionChange }) {
   }
 
   function currentView() {
-    const play = store.getPlay();
-    const field = play?.field || { width: 40, depth: 26, ez: 10 };
-    return makeView({ field, width: size.w, height: size.h, padding: 16, flipped: store.state.ui.flipped });
+    // La misma vista que usa el dibujo: si no, los clics caen desplazados.
+    return viewForPlay(store.getPlay(), {
+      mode: 'editor',
+      width: size.w,
+      height: size.h,
+      padding: 16,
+      flipped: store.state.ui.flipped,
+    });
+  }
+
+  /**
+   * Pasa un punto de la pantalla a coordenadas del SVG usando su matriz real.
+   * No vale dividir por el rectángulo: el SVG se estira por CSS y, si el
+   * aspecto no coincide, el contenido se centra (letterbox) y los clics se
+   * desplazaban. Con getScreenCTM() el punto cae exactamente donde se pulsa.
+   */
+  /**
+   * Pasa un punto de la pantalla a coordenadas del SVG.
+   * El SVG se estira por CSS, así que hay que deshacer su escala y el
+   * centrado (letterbox) que aplica preserveAspectRatio. Dividir sin más por
+   * el rectángulo desplazaba los clics.
+   */
+  function toSvgPoint(evt) {
+    const rect = svg.getBoundingClientRect();
+    const vb = svg.viewBox?.baseVal;
+    const w = vb && vb.width ? vb.width : size.w;
+    const h = vb && vb.height ? vb.height : size.h;
+    const par = svg.preserveAspectRatio?.baseVal;
+    const sinAjuste = par && par.align === 1; // preserveAspectRatio="none"
+    let sx = rect.width / w;
+    let sy = rect.height / h;
+    let ox = 0;
+    let oy = 0;
+    if (!sinAjuste) {
+      const s = Math.min(sx, sy);
+      ox = (rect.width - w * s) / 2;
+      oy = (rect.height - h * s) / 2;
+      sx = s;
+      sy = s;
+    }
+    return { x: (evt.clientX - rect.left - ox) / sx, y: (evt.clientY - rect.top - oy) / sy };
   }
 
   function toField(evt) {
-    const rect = svg.getBoundingClientRect();
-    const px = { x: ((evt.clientX - rect.left) / rect.width) * size.w, y: ((evt.clientY - rect.top) / rect.height) * size.h };
-    return pxToField(px, view);
+    return pxToField(toSvgPoint(evt), view);
   }
 
   function maybeSnap(pt, evt) {
@@ -709,7 +745,7 @@ ctxBtn({
 
     drag = {
       kind: 'marquee',
-      startPx: { x: (evt.clientX - svg.getBoundingClientRect().left) * (size.w / svg.getBoundingClientRect().width), y: (evt.clientY - svg.getBoundingClientRect().top) * (size.h / svg.getBoundingClientRect().height) },
+      startPx: toSvgPoint(evt),
       curPx: null,
       additive: evt.shiftKey,
     };
@@ -771,11 +807,7 @@ ctxBtn({
     }
 
     if (drag.kind === 'marquee') {
-      const rect = svg.getBoundingClientRect();
-      drag.curPx = {
-        x: (evt.clientX - rect.left) * (size.w / rect.width),
-        y: (evt.clientY - rect.top) * (size.h / rect.height),
-      };
+      drag.curPx = toSvgPoint(evt);
       renderOverlay();
     }
   }

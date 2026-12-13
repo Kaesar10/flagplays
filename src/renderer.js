@@ -655,6 +655,33 @@ function captionLayer(play, view, th, opts) {
 }
 
 /** Contenido SVG (sin etiqueta <svg>), para incrustar en otras hojas. */
+/**
+ * Vista (campo→píxeles) que usa un dibujo concreto. La comparte el editor para
+ * que los clics caigan exactamente donde se pinta: si cada uno calcula su
+ * propia vista, cualquier diferencia (zona de anotación, padding) desplaza
+ * las rutas.
+ */
+export function viewForPlay(play, opts = {}) {
+  const mode = opts.mode || 'editor';
+  const width = opts.width || 800;
+  const height = opts.height || 600;
+  const padding = opts.padding ?? 14;
+  const field0 = play?.field || { width: 40, depth: 26, ez: 10 };
+  const field = mode === 'card' ? { ...field0, depth: opts.cardDepth ?? Math.min(field0.depth, 17) } : field0;
+  const showEZ =
+    opts.showEZ !== undefined
+      ? !!opts.showEZ
+      : normalizeAppearance(opts.appearance || activeAppearance).showEZ;
+  return makeView({
+    field,
+    width,
+    height,
+    padding,
+    flipped: !!opts.flipped,
+    showEZ: mode === 'card' ? false : !!showEZ,
+  });
+}
+
 export function playToSVGInner(play, opts = {}) {
   const o = {
     width: opts.width || 800,
@@ -682,19 +709,15 @@ export function playToSVGInner(play, opts = {}) {
     showEZ: opts.showEZ !== undefined ? !!opts.showEZ : normalizeAppearance(opts.appearance || activeAppearance).showEndzone,
     showNumbers: opts.showNumbers !== undefined ? !!opts.showNumbers : null,
   };
-  const field0 = play.field || { width: 40, depth: 26, ez: 10 };
-  // En miniaturas se recorta la profundidad para que la jugada se lea de un vistazo.
-  const field =
-    o.mode === 'card'
-      ? { ...field0, depth: o.cardDepth ?? Math.min(field0.depth, 17) }
-      : field0;
-  const view = makeView({
-    field,
+  const view = viewForPlay(play, {
+    mode: o.mode,
     width: o.width,
     height: o.height,
     padding: o.padding,
     flipped: o.flipped,
-    showEZ: o.mode === 'card' ? false : !!o.showEZ,
+    showEZ: o.showEZ,
+    cardDepth: o.cardDepth,
+    appearance: o.appearance,
   });
   o.duration = opts.duration || computePlayDuration(play);
   const th = themeFor(o.mode, o.appearance);
