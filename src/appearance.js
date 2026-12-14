@@ -456,7 +456,10 @@ export function resolveRouteStyle(player, appearance, isDefense = false) {
   const st = normalizePlayerStyle(player?.style);
   const styleId = st.routeStyle || ap.routeStyle;
   const style = ROUTE_STYLES[styleId] || ROUTE_STYLES.solid;
-  const color = st.routeColor || (isDefense ? null : ap.routeColor) || null;
+  // La ruta va del color del jugador si no se ha elegido otro: así en la
+  // muñequera cada trazo se identifica con su receptor de un vistazo.
+  const color =
+    st.routeColor || (isDefense ? null : ap.routeColor) || st.color || null;
   return {
     dash: style.dash,
     width: ap.routeWidth,
