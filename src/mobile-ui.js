@@ -4,6 +4,7 @@
 // Se monta una sola vez desde main.js con `mountMobileUI({ store, actions })`.
 import { h, escapeHTML, toast } from './ui.js';
 import { icon } from './icons.js';
+import { getLang, toggleLang, translateDom, languageButtonLabel } from './i18n.js';
 import { playThumbSVG } from './renderer.js';
 
 const esMovil = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches;
@@ -29,6 +30,7 @@ const ACCIONES = [
   { id: 'analyze', label: 'Analizar jugada', icon: 'chart' },
   { id: 'export', label: 'Exportar', icon: 'download' },
   { id: 'inspector', label: 'Propiedades', icon: 'sliders' },
+  { id: 'lang', label: 'Idioma', icon: 'globe' },
   { id: 'terms', label: 'Términos y condiciones', icon: 'file' },
   { id: 'legal', label: 'Información legal', icon: 'file' },
 ];
@@ -174,7 +176,13 @@ function pintarHoja() {
         html: `${icon(accion.icon || 'file', { size: 17 })}<span>${escapeHTML(accion.label)}</span>`,
         onclick: () => {
           cerrarHoja();
-          actionsRef.action?.(accion.id);
+          if (accion.id === 'lang') {
+          toggleLang();
+          translateDom();
+          pintarHoja();
+          return;
+        }
+        actionsRef.action?.(accion.id);
         },
       })
     );

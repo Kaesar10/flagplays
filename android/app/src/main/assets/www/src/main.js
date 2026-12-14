@@ -28,6 +28,7 @@ import { openCatalogEditor, isCatalogOpen, closeCatalogEditor } from './catalog-
 import { openFoldersEditor, isFoldersOpen, closeFoldersEditor } from './folders-open.js';
 import { initNative, isAndroidApp, isWindowsApp, shareText } from './native.js';
 import { ensureTermsAccepted, viewTerms, isAccepted, openTermsDialog } from './terms.js';
+import { initI18n, setLang, toggleLang, getLang, onLangChange, translateDom, languageButtonLabel } from './i18n.js';
 import { openLegalDialog } from './legal-ui.js';
 import { abrirCalco } from './trace-ui.js';
 import { importarJugadasDeImagenes } from './trace-import.js';
@@ -798,6 +799,16 @@ async function restaurarCopia() {
   }
 }
 
+/** Cambia entre español e inglés y repinta lo que tenga texto generado. */
+function cambiarIdioma() {
+  const nuevo = toggleLang();
+  translateDom();
+  scheduleRender({ library: true, field: true, inspector: true });
+  toast(nuevo === 'en' ? 'Language: English' : 'Idioma: Español', 'ok', 1800);
+  // Los menús y paneles estáticos también se retraducen.
+  setTimeout(() => translateDom(), 120);
+}
+
 /** Importa una o varias imágenes: cada una se convierte en una jugada. */
 function importarImagenes() {
   importarJugadasDeImagenes({
@@ -1146,6 +1157,13 @@ function openMainMenu(anchor) {
     { label: 'Animar la jugada', icon: 'play', onClick: () => setMode('animate') },
     { label: 'Simular la jugada', icon: 'zap', onClick: () => setMode('sim') },
     '-',
+    {
+      label: `Idioma: ${languageButtonLabel()}`,
+      icon: 'globe',
+      hint: getLang() === 'en' ? 'ES' : 'EN',
+      onClick: () => cambiarIdioma(),
+    },
+    '-',
     { label: 'Términos y condiciones', icon: 'file', onClick: () => viewTerms() },
     { label: 'Información legal', icon: 'file', hint: 'privacidad y aviso legal', onClick: () => openLegalDialog() },
     { label: 'Ayuda y atajos', icon: 'info', hint: '?', onClick: openHelp },
@@ -1422,11 +1440,19 @@ async function boot() {
     },
   });
 
+  // Idioma guardado (o el del sistema la primera vez), antes de pintar nada.
+  initI18n();
+
   // Términos y condiciones: obligatorios la primera vez que se abre la app
   // (navegador, Windows y Android). Después solo desde el menú.
   if (!isAccepted()) {
     await ensureTermsAccepted();
+    if (getLang() === 'en') translateDom();
   }
+  onLangChange(() => {
+    translateDom();
+    scheduleRender({ library: true, field: true, inspector: true });
+  });
 
   // Enlace a la información legal desde la ayuda
   document.addEventListener('keydown', (e) => {
