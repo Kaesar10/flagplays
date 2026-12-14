@@ -419,9 +419,13 @@ function playerLayer(play, view, th, opts) {
   // En impresión los círculos van más finos: si no, en una celda pequeña se
   // comen las rutas. La letra mantiene un mínimo legible.
   const esPrint = opts.mode === 'print';
-  const rBase = opts.mode === 'card' ? 0.62 : esPrint ? 0.78 : 0.92;
-  const minR = opts.mode === 'card' ? 5 : esPrint ? 7 : 7;
-  const r = Math.max(minR, Math.min(19, rBase * view.ppy));
+  // Tamaño de los jugadores elegido en el panel de impresión (1 = normal).
+  const escalaJugador = esPrint
+    ? Math.max(0.5, Math.min(1.8, Number(opts.playerScale) || 1))
+    : 1;
+  const rBase = (opts.mode === 'card' ? 0.62 : esPrint ? 0.78 : 0.92) * escalaJugador;
+  const minR = (opts.mode === 'card' ? 5 : 7) * escalaJugador;
+  const r = Math.max(minR, Math.min(19 * escalaJugador, rBase * view.ppy));
   const selected = new Set(opts.selected || []);
   const highlight = new Set(opts.highlight || []);
   const labelsOn = opts.showLabels !== false && ap.showLabels !== false;

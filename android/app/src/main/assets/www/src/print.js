@@ -486,7 +486,12 @@ export function renderWristbandSheet(plays, opts = {}) {
   const innerH = Math.max(6, layout.cardH - pad * 2);
   const rowH = innerH / per;
   const gap = Math.min(1.2, Math.max(0.4, rowH * 0.08));
-  const numW = showNumber ? clamp(rowH * 0.9, 5, Math.max(6, innerW * 0.2)) : 0;
+  // Escalas de texto elegidas en el panel (1 = tamaño automático).
+  const nameScale = clamp(Number(o.nameScale) || 1, 0.6, 2);
+  const numScale = clamp(Number(o.numScale) || 1, 0.6, 2);
+  const numW = showNumber
+    ? clamp(rowH * 0.9 * Math.min(1.4, numScale), 5, Math.max(8, innerW * 0.3))
+    : 0;
   let dgH = Math.min(rowH - gap * 2, 34);
   let dgW = Math.max(2, dgH * SVG_RATIO);
   const dgMaxW = innerW * (per === 1 ? 1 : per === 2 ? 0.66 : per <= 4 ? 0.6 : 0.54);
@@ -496,9 +501,10 @@ export function renderWristbandSheet(plays, opts = {}) {
   }
   dgH = Math.max(2, dgH);
   dgW = Math.max(2, dgW);
-  const numFs = clamp(rowH * 0.42, 2.6, 9);
-  const nameFs = clamp(Math.min(rowH * 0.24, 3.2), 1.6, 3.2);
-  const noteFs = clamp(nameFs * 0.76, 1.3, 2.6);
+  // El número tiene su propio ancho reservado; el nombre crece hacia su hueco.
+  const numFs = clamp(rowH * 0.09 * numScale, 2.2, 18);
+  const nameFs = clamp(Math.min(rowH * 0.032, 4.2) * nameScale, 1.4, 7);
+  const noteFs = clamp(nameFs * 0.72, 1.2, 4);
 
   // Las variables van en la hoja (no en cada tarjeta) para que la rejilla
   // `grid-template-columns: repeat(N, var(--pr-card-w))` las herede.
@@ -540,6 +546,7 @@ export function renderWristbandSheet(plays, opts = {}) {
                 showDefense,
                 fitDiagram: o.fitDiagram,
                 diagramZoom: o.diagramZoom,
+                playerScale: o.playerScale,
               })
             : '') +
           (info ? `<div class="pr-wb-info">${info}</div>` : '') +
@@ -633,6 +640,7 @@ export function renderCallSheet(playbook, opts = {}) {
         showDefense: optBool(o, ['showDefense'], true),
         fitDiagram: o.fitDiagram,
         diagramZoom: o.diagramZoom,
+        playerScale: o.playerScale,
       })}</td>`
     : '') +
             '</tr>'
@@ -784,6 +792,7 @@ export function renderPocketCards(plays, opts = {}) {
         showDefense: optBool(o, ['showDefense'], true),
         fitDiagram: o.fitDiagram,
         diagramZoom: o.diagramZoom,
+        playerScale: o.playerScale,
       })
     : '') +
       '</article>'
@@ -847,6 +856,7 @@ export function renderPlayGridSheet(plays, opts = {}) {
         showDefense: optBool(o, ['showDefense'], true),
         fitDiagram: o.fitDiagram,
         diagramZoom: o.diagramZoom,
+        playerScale: o.playerScale,
       })
     : '') +
       '</article>'
@@ -1197,6 +1207,16 @@ const MODAL_TEMPLATE = `
           <p class="pr-hint">«Ajustar al contenido» recorta el campo vacío para que la jugada ocupe toda la celda.</p>
         </section>
 
+        <section class="pr-group" data-pr-when="wristband">
+          <h3 class="pr-label">Texto de la celda</h3>
+          <p class="pr-field-label">Nombre de la jugada</p>
+          <div class="pr-seg" data-pr-field="nameScale" role="group" aria-label="Tamaño del nombre de la jugada"></div>
+          <p class="pr-field-label">Tamaño de los jugadores</p>
+          <div class="pr-seg" data-pr-field="playerScale" role="group" aria-label="Tamaño de los jugadores"></div>
+          <p class="pr-field-label">Número de llamada</p>
+          <div class="pr-seg" data-pr-field="numScale" role="group" aria-label="Tamaño del número de llamada"></div>
+        </section>
+
         <section class="pr-group">
           <h3 class="pr-label">Numeración</h3>
           <label class="pr-field pr-field-inline"><span>Numerar desde</span>
@@ -1287,6 +1307,9 @@ function initialConfig(defaults) {
     showDiagram: d.showDiagram !== false,
     fitDiagram: d.fitDiagram !== false,
     diagramZoom: [1, 1.2, 1.45].includes(Number(d.diagramZoom)) ? Number(d.diagramZoom) : 1,
+    nameScale: clamp(num(d.nameScale, 1), 0.6, 2),
+    numScale: clamp(num(d.numScale, 1), 0.6, 2),
+    playerScale: clamp(num(d.playerScale, 1), 0.5, 1.8),
     showName: d.showName !== false,
     showNumber: d.showNumber !== false && d.showNumbers !== false,
     showNotes: d.showNotes === true,
@@ -1408,6 +1431,21 @@ export function openPrintDialog(input = {}, extra = {}) {
     }
   }
   buildSegment(perCardSegEl, 'playsPerCard', PER_CARD_OPTIONS);
+  const escalas = [
+    ['nameScale', [['0.75', 'Pequeño'], ['1', 'Normal'], ['1.3', 'Grande'], ['1.6', 'Muy grande']]],
+    ['playerScale', [['0.7', 'Pequeños'], ['1', 'Normal'], ['1.3', 'Grandes']]],
+    ['numScale', [['0.8', 'Pequeño'], ['1', 'Normal'], ['1.3', 'Grande']]],
+  ];
+  for (const [campo, opciones] of escalas) {
+    const cont = host.querySelector(`[data-pr-field="${campo}"]`);
+    if (!cont) continue;
+    buildSegment(
+      cont,
+      campo,
+      opciones.map(([value, label]) => ({ value, label }))
+    );
+  }
+
   const zoomSegEl = host.querySelector('[data-pr-field="diagramZoom"]');
   if (zoomSegEl) {
     buildSegment(zoomSegEl, 'diagramZoom', [
@@ -1608,6 +1646,9 @@ export function openPrintDialog(input = {}, extra = {}) {
       showDiagram: ui.showDiagram,
     fitDiagram: ui.fitDiagram,
     diagramZoom: Number(ui.diagramZoom) || 1,
+    nameScale: Number(ui.nameScale) || 1,
+    numScale: Number(ui.numScale) || 1,
+    playerScale: Number(ui.playerScale) || 1,
       showName: ui.showName,
       showNumber: ui.showNumber,
       showNotes: ui.showNotes,
@@ -1765,7 +1806,9 @@ export function openPrintDialog(input = {}, extra = {}) {
     if (segment) {
       const field = segment.parentElement.dataset.prField;
       const raw = segment.dataset.value;
-      ui[field] = field === 'playsPerCard' ? Number(raw) : raw;
+      ui[field] = ['playsPerCard', 'diagramZoom', 'nameScale', 'numScale', 'playerScale'].includes(field)
+        ? Number(raw)
+        : raw;
       refresh();
     }
   }

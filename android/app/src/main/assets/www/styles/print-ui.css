@@ -678,3 +678,14 @@
     padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+
+/* Etiqueta pequeña encima de un grupo de botones */
+.pr-field-label {
+  margin: 8px 0 4px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tx-3, #8a97a3);
+}
