@@ -547,6 +547,7 @@ export function renderWristbandSheet(plays, opts = {}) {
                 fitDiagram: o.fitDiagram,
                 diagramZoom: o.diagramZoom,
                 playerScale: o.playerScale,
+                routeScale: o.routeScale,
               })
             : '') +
           (info ? `<div class="pr-wb-info">${info}</div>` : '') +
@@ -641,6 +642,7 @@ export function renderCallSheet(playbook, opts = {}) {
         fitDiagram: o.fitDiagram,
         diagramZoom: o.diagramZoom,
         playerScale: o.playerScale,
+        routeScale: o.routeScale,
       })}</td>`
     : '') +
             '</tr>'
@@ -793,6 +795,7 @@ export function renderPocketCards(plays, opts = {}) {
         fitDiagram: o.fitDiagram,
         diagramZoom: o.diagramZoom,
         playerScale: o.playerScale,
+        routeScale: o.routeScale,
       })
     : '') +
       '</article>'
@@ -857,6 +860,7 @@ export function renderPlayGridSheet(plays, opts = {}) {
         fitDiagram: o.fitDiagram,
         diagramZoom: o.diagramZoom,
         playerScale: o.playerScale,
+        routeScale: o.routeScale,
       })
     : '') +
       '</article>'
@@ -1205,6 +1209,8 @@ const MODAL_TEMPLATE = `
           <label class="pr-check"><input type="checkbox" data-pr-field="fitDiagram"><span>Ajustar al contenido</span></label>
           <div class="pr-seg" data-pr-field="diagramZoom" role="group" aria-label="Tamaño del dibujo"></div>
           <p class="pr-hint">«Ajustar al contenido» recorta el campo vacío para que la jugada ocupe toda la celda.</p>
+          <p class="pr-field-label">Grosor de las rutas</p>
+          <div class="pr-seg" data-pr-field="routeScale" role="group" aria-label="Grosor de las rutas"></div>
         </section>
 
         <section class="pr-group" data-pr-when="wristband">
@@ -1310,6 +1316,7 @@ function initialConfig(defaults) {
     nameScale: clamp(num(d.nameScale, 1), 0.6, 2),
     numScale: clamp(num(d.numScale, 1), 0.6, 2),
     playerScale: clamp(num(d.playerScale, 1), 0.5, 1.8),
+    routeScale: clamp(num(d.routeScale, 1), 0.8, 2.5),
     showName: d.showName !== false,
     showNumber: d.showNumber !== false && d.showNumbers !== false,
     showNotes: d.showNotes === true,
@@ -1435,6 +1442,7 @@ export function openPrintDialog(input = {}, extra = {}) {
     ['nameScale', [['0.75', 'Pequeño'], ['1', 'Normal'], ['1.3', 'Grande'], ['1.6', 'Muy grande']]],
     ['playerScale', [['0.7', 'Pequeños'], ['1', 'Normal'], ['1.3', 'Grandes']]],
     ['numScale', [['0.8', 'Pequeño'], ['1', 'Normal'], ['1.3', 'Grande']]],
+    ['routeScale', [['1', 'Normal'], ['1.5', 'Gruesas'], ['2', 'Muy gruesas']]],
   ];
   for (const [campo, opciones] of escalas) {
     const cont = host.querySelector(`[data-pr-field="${campo}"]`);
@@ -1649,6 +1657,7 @@ export function openPrintDialog(input = {}, extra = {}) {
     nameScale: Number(ui.nameScale) || 1,
     numScale: Number(ui.numScale) || 1,
     playerScale: Number(ui.playerScale) || 1,
+    routeScale: Number(ui.routeScale) || 1,
       showName: ui.showName,
       showNumber: ui.showNumber,
       showNotes: ui.showNotes,
@@ -1806,7 +1815,7 @@ export function openPrintDialog(input = {}, extra = {}) {
     if (segment) {
       const field = segment.parentElement.dataset.prField;
       const raw = segment.dataset.value;
-      ui[field] = ['playsPerCard', 'diagramZoom', 'nameScale', 'numScale', 'playerScale'].includes(field)
+      ui[field] = ['playsPerCard', 'diagramZoom', 'nameScale', 'numScale', 'playerScale', 'routeScale'].includes(field)
         ? Number(raw)
         : raw;
       refresh();

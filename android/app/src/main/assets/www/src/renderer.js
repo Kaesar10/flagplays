@@ -322,7 +322,14 @@ function zonesLayer(play, view, th, opts) {
 function routeLayer(play, view, th, opts) {
   const out = [];
   const ap = normalizeAppearance(opts.appearance);
-  const baseW = Math.max(1.6, Math.min(3.4, view.ppy * 0.14));
+  // Grosor base del trazo. En impresión arranca algo más grueso y se puede
+  // engrosar con el control del panel (routeScale).
+  const esPrintRuta = opts.mode === 'print';
+  const escalaGrosor = Math.max(0.6, Math.min(3, Number(opts.routeScale) || 1));
+  const baseW =
+    (esPrintRuta
+      ? Math.max(2.1, Math.min(4.4, view.ppy * 0.16))
+      : Math.max(1.6, Math.min(3.4, view.ppy * 0.14))) * escalaGrosor;
   const dim = opts.dimRoutes === true;
   // Primero los movimientos previos al snap: dashed y en color apagado.
   for (const p of play.players || []) {
@@ -716,6 +723,9 @@ export function playToSVGInner(play, opts = {}) {
     appearance: opts.appearance || activeAppearance,
     showEZ: opts.showEZ !== undefined ? !!opts.showEZ : normalizeAppearance(opts.appearance || activeAppearance).showEndzone,
     showNumbers: opts.showNumbers !== undefined ? !!opts.showNumbers : null,
+    // Escalas de impresión: grosor de ruta y tamaño de los jugadores.
+    routeScale: Number(opts.routeScale) || 1,
+    playerScale: Number(opts.playerScale) || 1,
   };
   const view = viewForPlay(play, {
     mode: o.mode,
