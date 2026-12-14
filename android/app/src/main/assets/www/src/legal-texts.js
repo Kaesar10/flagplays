@@ -5,6 +5,8 @@
 // Estructura de cada documento:
 //   { id, title, summary, updated, blocks: [{ t: 'h'|'p'|'ul'|'note', text | items }] }
 
+import { LEGAL_DOCS_EN, LEGAL_UPDATED_EN } from './legal-texts-en.js';
+
 export const LEGAL_UPDATED = '10 de diciembre de 2026';
 
 /**
@@ -304,8 +306,21 @@ export const LEGAL_DOCS = [
   },
 ];
 
-export function getLegalDoc(id) {
-  return LEGAL_DOCS.find((doc) => doc.id === id) || null;
+export const LEGAL_LANGS = ['es', 'en'];
+
+/** Fecha de actualización en el idioma pedido. */
+export function legalUpdated(lang = 'es') {
+  return lang === 'en' ? LEGAL_UPDATED_EN : LEGAL_UPDATED;
+}
+
+/** Documentos legales en el idioma pedido (español por defecto). */
+export function legalDocsFor(lang = 'es') {
+  return lang === 'en' ? LEGAL_DOCS_EN : LEGAL_DOCS;
+}
+
+/** Un documento por identificador, en el idioma pedido. */
+export function getLegalDoc(id, lang = 'es') {
+  return legalDocsFor(lang).find((doc) => doc.id === id) || null;
 }
 
 /** Texto plano de un documento (para compartir, imprimir o generar la web). */

@@ -224,6 +224,11 @@ const EN = {
 
   // --- diálogos y avisos
   'Aceptar y continuar': 'Accept and continue',
+  'Actualizado el': 'Updated on',
+  'Copiar este texto': 'Copy this text',
+  'Texto copiado al portapapeles': 'Text copied to clipboard',
+  'Documentos legales': 'Legal documents',
+  'Texto legal': 'Legal text',
   'He leído y acepto los términos y condiciones de uso y la política de privacidad.':
     'I have read and accept the terms of use and the privacy policy.',
   'Términos y condiciones': 'Terms and conditions',

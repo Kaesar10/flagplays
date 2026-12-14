@@ -2,7 +2,8 @@
 // licencia y declaración de datos. Los textos viven en legal-texts.js.
 import { h, modal, escapeHTML, toast } from './ui.js';
 import { icon } from './icons.js';
-import { LEGAL_DOCS, LEGAL_TITULAR, LEGAL_UPDATED, legalDocToText } from './legal-texts.js';
+import { LEGAL_DOCS, LEGAL_TITULAR, legalUpdated, legalDocsFor, legalDocToText } from './legal-texts.js';
+import { getLang } from './i18n.js';
 
 function bloquesHTML(doc) {
   return doc.blocks
@@ -24,13 +25,14 @@ function bloquesHTML(doc) {
  * @param {{docId?:string}} opts  documento inicial (por defecto, privacidad)
  */
 export function openLegalDialog(opts = {}) {
-  let activo = LEGAL_DOCS.some((d) => d.id === opts.docId) ? opts.docId : LEGAL_DOCS[0].id;
+  const docs = legalDocsFor(getLang());
+  let activo = docs.some((d) => d.id === opts.docId) ? opts.docId : docs[0].id;
 
   const tabs = h('div', { class: 'legal-tabs', role: 'tablist', 'aria-label': 'Documentos legales' });
   const body = h('div', { class: 'terms-body legal-body', tabindex: '0', 'aria-label': 'Texto legal' });
 
   const botones = new Map();
-  for (const doc of LEGAL_DOCS) {
+  for (const doc of docs) {
     const btn = h('button', {
       class: 'legal-tab',
       type: 'button',
@@ -51,11 +53,13 @@ export function openLegalDialog(opts = {}) {
       btn.setAttribute('aria-selected', String(key === id));
       btn.classList.toggle('is-active', key === id);
     }
-    const doc = LEGAL_DOCS.find((d) => d.id === id);
+    const doc = docs.find((d) => d.id === id);
     if (!doc) return;
     body.innerHTML =
       `<h3 class="legal-title">${escapeHTML(doc.title)}</h3>` +
-      `<p class="legal-when">Actualizado el ${escapeHTML(doc.updated)}</p>` +
+      `<p class="legal-when">${
+        getLang() === 'en' ? 'Updated on' : 'Actualizado el'
+      } ${escapeHTML(doc.updated)}</p>` +
       bloquesHTML(doc);
     body.scrollTop = 0;
   }
@@ -64,14 +68,17 @@ export function openLegalDialog(opts = {}) {
 
   const dialog = modal({
     title: 'Información legal',
-    subtitle: `Textos legales de ${LEGAL_TITULAR.app} · ${LEGAL_UPDATED}`,
+    subtitle:
+      getLang() === 'en'
+        ? `Legal texts of ${LEGAL_TITULAR.app} · ${legalUpdated('en')}`
+        : `Textos legales de ${LEGAL_TITULAR.app} · ${legalUpdated('es')}`,
     size: 'lg',
     body: wrap,
     actions: [
       {
         label: 'Copiar este texto',
         onClick: () => {
-          const doc = LEGAL_DOCS.find((d) => d.id === activo);
+          const doc = docs.find((d) => d.id === activo);
           const texto = legalDocToText(doc);
           if (navigator.clipboard?.writeText) {
             navigator.clipboard.writeText(texto).then(
@@ -97,4 +104,4 @@ export function todosLosTextos() {
   return LEGAL_DOCS.map((doc) => legalDocToText(doc)).join('\n\n' + '='.repeat(70) + '\n\n');
 }
 
-export const LEGAL_INFO = { LEGAL_DOCS, LEGAL_TITULAR, LEGAL_UPDATED };
+export const LEGAL_INFO = { LEGAL_DOCS, LEGAL_TITULAR, LEGAL_UPDATED: legalUpdated('es') };

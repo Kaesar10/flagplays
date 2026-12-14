@@ -3,6 +3,7 @@
 // plataforma: navegador, Windows y Android) y después solo desde el menú.
 import { h, modal, escapeHTML, toast } from './ui.js';
 import { icon } from './icons.js';
+import { getLang } from './i18n.js';
 
 /** Si cambias los términos, sube este número: volverá a pedir la aceptación. */
 export const TERMS_VERSION = 3;
@@ -27,6 +28,33 @@ export const TERMS_PARAGRAPHS = [
   'Estas condiciones se rigen por la legislación española. Cualquier controversia se someterá a los juzgados y tribunales competentes conforme a la normativa aplicable, respetando los derechos que la ley reconoce al consumidor.',
   'Para usar la aplicación debes leer y aceptar estos términos y la política de privacidad:',
 ];
+
+/** Términos en inglés (mismo contenido y orden que los de español). */
+export const TERMS_PARAGRAPHS_EN = [
+  'FlagPlays is an application for designing, saving and exporting flag football plays. Installing, accessing or using the application implies acceptance of these terms in their current version. If you do not agree with them, do not use the application.',
+  'A personal, non-exclusive and non-transferable licence of use is granted to use the application for sports, educational or coaching purposes, in any team, club, school or individual user, without territorial restriction.',
+  'The application is distributed through its official channels. The price, payment method and purchase conditions, where applicable, are those shown by the corresponding distribution channel at the time of purchase.',
+  'The application is distributed as open-source software. The source code is published in the project’s public repository and may be viewed, modified and reused under the licence stated there, keeping the authorship and licence notices.',
+  'The user undertakes to make lawful and diligent use of the application: not to use it for unlawful activities, not to present it as their own product and not to redistribute it for commercial purposes.',
+  'The application is under active development. It may contain errors, change features or receive improvements without prior notice, and permanent availability of every feature is not guaranteed.',
+  'The plays, formations, routes and notes you create belong to you. They are stored only on your device and are not transmitted to any server. You are responsible for keeping backup copies using the available exports.',
+  'The application’s name, design, texts, icons and source code belong to the FlagPlays project. Play-system names or sports organisations that may be mentioned belong to their owners and are used descriptively; this application is not affiliated with or endorsed by them.',
+  'The application is provided “as is” and “as available”, without warranty of uninterrupted operation or freedom from errors. To the extent permitted by law, no liability is accepted for indirect damages, for loss of data resulting from deletion or device failure, or for sporting decisions made on the basis of plays designed with the application.',
+  'These terms may be updated to reflect changes in the application or in applicable regulations. The version in force is the one shown by the application and, where the change is substantial, acceptance will be requested again.',
+  'These conditions are governed by Spanish law. Any dispute will be submitted to the competent courts and tribunals under applicable regulations, respecting the rights granted to consumers by law.',
+  'To use the application you must read and accept these terms and the privacy policy:',
+];
+
+/** Condición que hay que marcar para aceptar (inglés). */
+export const TERMS_ACCEPTANCE_EN =
+  'I have read and accept the terms of use and the privacy policy.';
+
+/** Textos de los términos según el idioma activo. */
+export function termsFor(lang = getLang()) {
+  return lang === 'en'
+    ? { paragraphs: TERMS_PARAGRAPHS_EN, acceptance: TERMS_ACCEPTANCE_EN }
+    : { paragraphs: TERMS_PARAGRAPHS, acceptance: TERMS_ACCEPTANCE };
+}
 
 /** Condición que hay que marcar para aceptar. */
 export const TERMS_ACCEPTANCE =
@@ -81,7 +109,8 @@ function buildBody({ withCheck, onCheckChange }) {
   const wrap = h('div', { class: 'terms' });
   const body = h('div', { class: 'terms-body', tabindex: '0', 'aria-label': 'Texto de los términos y condiciones' });
 
-  for (const paragraph of TERMS_PARAGRAPHS) {
+  const textos = termsFor();
+  for (const paragraph of textos.paragraphs) {
     const p = h('p', { class: 'terms-p' });
     p.textContent = paragraph;
     body.append(p);
@@ -101,7 +130,7 @@ function buildBody({ withCheck, onCheckChange }) {
     { class: 'terms-accept', for: id },
     input,
     h('span', { class: 'terms-checkmark', 'aria-hidden': 'true', html: icon('check', { size: 13 }) }),
-    h('span', { class: 'terms-accept-text', text: TERMS_ACCEPTANCE })
+    h('span', { class: 'terms-accept-text', text: textos.acceptance })
   );
   input.addEventListener('change', () => onCheckChange?.(input.checked));
   wrap.append(h('div', { class: 'terms-sep' }), label);

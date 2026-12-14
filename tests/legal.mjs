@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LEGAL_DOCS, LEGAL_TITULAR, LEGAL_UPDATED, getLegalDoc, legalDocToText } from '../src/legal-texts.js';
+import {
+  LEGAL_DOCS,
+  LEGAL_TITULAR,
+  LEGAL_UPDATED,
+  getLegalDoc,
+  legalDocToText,
+  legalDocsFor,
+  legalUpdated,
+} from '../src/legal-texts.js';
 
 let n = 0;
 const ok = (cond, msg) => {
@@ -77,5 +85,59 @@ const data = JSON.parse(fs.readFileSync(jsonFile, 'utf8'));
 ok(data.docs.length === LEGAL_DOCS.length, 'el JSON trae todos los documentos');
 ok(data.titular.app === LEGAL_TITULAR.app, 'el JSON lleva los datos del proyecto');
 ok(data.docs.every((d) => d.text && d.text.length > 400), 'cada documento del JSON tiene su texto');
+
+
+// ---------- versión en inglés ----------
+const docsEn = legalDocsFor('en');
+ok(docsEn.length === LEGAL_DOCS.length, 'hay los mismos documentos en inglés');
+ok(docsEn.map((d) => d.id).join(',') === LEGAL_DOCS.map((d) => d.id).join(','), 'mismos identificadores en inglés');
+ok(legalUpdated('en').length > 5 && legalUpdated('en') !== LEGAL_UPDATED, 'fecha inglesa propia');
+
+for (const doc of docsEn) {
+  const es = LEGAL_DOCS.find((d) => d.id === doc.id);
+  ok(!!doc.title && doc.title.length > 5, `${doc.id} (en): título`);
+  ok(!!doc.summary && doc.summary.length > 10, `${doc.id} (en): resumen`);
+  ok(doc.blocks.length === es.blocks.length, `${doc.id} (en): mismo número de bloques que en español`);
+  ok(
+    doc.blocks.every((b, i) => b.t === es.blocks[i].t),
+    `${doc.id} (en): mismo orden de bloques`
+  );
+  const texto = legalDocToText(doc);
+  ok(texto.length > 400, `${doc.id} (en): el texto tiene entidad`);
+  ok(!/undefined|NaN/.test(texto), `${doc.id} (en): sin huecos`);
+  const prosa = texto.replace(/https?:\/\/\S+/g, '').replace(/\b(Play|Google Play)\b/g, '');
+  ok(
+    !/[ñáíóú¿¡]|\b(la|el|los|las|de|que|para|con|del)\b/i.test(prosa),
+    `${doc.id} (en): no quedan restos en español`
+  );
+}
+
+ok(getLegalDoc('terminos', 'en').title === 'Terms and conditions of use', 'getLegalDoc acepta idioma');
+ok(legalDocToText(getLegalDoc('privacidad', 'en')).includes('GDPR'), 'la privacidad inglesa cita el GDPR');
+
+// ---------- páginas publicadas en inglés ----------
+const SLUG = { privacidad: 'privacy', terminos: 'terms', 'aviso-legal': 'legal-notice', licencia: 'license', 'datos-play': 'data-safety' };
+for (const doc of docsEn) {
+  const file = path.join(root, 'docs', 'en', `${SLUG[doc.id]}.html`);
+  ok(fs.existsSync(file), `página inglesa publicada: docs/en/${SLUG[doc.id]}.html`);
+  const html = fs.readFileSync(file, 'utf8');
+  ok(html.includes(doc.title), `${SLUG[doc.id]}.html contiene el título`);
+  ok(html.includes('lang="en"'), `${SLUG[doc.id]}.html declara inglés`);
+  ok(html.includes(`../${doc.id}.html`), `${SLUG[doc.id]}.html enlaza a su versión española`);
+}
+ok(fs.existsSync(path.join(root, 'docs', 'en', 'legal.html')), 'hay índice legal en inglés');
+
+const datos = JSON.parse(fs.readFileSync(path.join(root, 'docs', 'legal.json'), 'utf8'));
+ok(Array.isArray(datos.docsEn) && datos.docsEn.length === LEGAL_DOCS.length, 'el JSON trae los documentos en inglés');
+ok(datos.docsEn.every((d) => d.slug && d.text && d.text.length > 400), 'cada documento inglés del JSON tiene texto y slug');
+
+// ---------- términos del primer arranque ----------
+const terminosMod = await import('../src/terms.js');
+const esT = terminosMod.termsFor('es');
+const enT = terminosMod.termsFor('en');
+ok(esT.paragraphs.length === enT.paragraphs.length, 'los términos tienen los mismos párrafos en ambos idiomas');
+ok(enT.paragraphs.every((p) => p.length > 40), 'los párrafos ingleses tienen contenido');
+ok(/accept/i.test(enT.acceptance), 'la aceptación inglesa es explícita');
+ok(/acepto/i.test(esT.acceptance), 'la aceptación española se mantiene');
 
 console.log(`OK: ${n} comprobaciones de los textos legales (tests/legal.mjs).`);
