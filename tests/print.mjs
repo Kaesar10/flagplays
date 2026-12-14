@@ -366,7 +366,9 @@ eq(JSON.stringify(plays), playsSnapshot, 'los generadores no mutan las jugadas d
   ok(!!crop, 'la muñequera recorta el diagrama al contenido');
   if (crop) {
     const [, , w, h] = crop[1].split(' ').map(Number);
-    ok(w < 150 && h < 110, `el recorte es menor que el marco (${w.toFixed(0)}×${h.toFixed(0)})`);
+    ok(w < 450 && h < 330, `el recorte es menor que el marco interno 3x (${w.toFixed(0)}×${h.toFixed(0)})`);
+    ok(/width="150" height="110"/.test(html), 'el SVG se muestra al tamaño de la celda');
+    ok(w < 300 && h < 220, `el recorte amplía la jugada (${w.toFixed(0)}×${h.toFixed(0)} de 450×330)`);
   }
   const sinRecorte = renderWristbandSheet([jugada], { playsPerCard: 1, fitDiagram: false });
   ok(!/pr-dg-crop/.test(sinRecorte), 'se puede desactivar el recorte');

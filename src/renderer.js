@@ -416,8 +416,12 @@ function playerLayer(play, view, th, opts) {
   const ap = normalizeAppearance(opts.appearance);
   const t = opts.time || 0;
   const dur = opts.duration || computePlayDuration(play);
-  const rBase = opts.mode === 'card' ? 0.62 : 0.92;
-  const r = Math.max(opts.mode === 'card' ? 5 : 7, Math.min(19, rBase * view.ppy));
+  // En impresión los círculos van más finos: si no, en una celda pequeña se
+  // comen las rutas. La letra mantiene un mínimo legible.
+  const esPrint = opts.mode === 'print';
+  const rBase = opts.mode === 'card' ? 0.62 : esPrint ? 0.78 : 0.92;
+  const minR = opts.mode === 'card' ? 5 : esPrint ? 7 : 7;
+  const r = Math.max(minR, Math.min(19, rBase * view.ppy));
   const selected = new Set(opts.selected || []);
   const highlight = new Set(opts.highlight || []);
   const labelsOn = opts.showLabels !== false && ap.showLabels !== false;
@@ -431,8 +435,8 @@ function playerLayer(play, view, th, opts) {
     const isQB = p.role === 'qb';
     const isSel = selected.has(p.id);
     const isHi = highlight.has(p.id);
-    const hasLabel = labelsOn && pr >= 6.5 && vis.shape !== 'x';
-    const fs = pr * 1.08;
+    const hasLabel = labelsOn && pr >= (esPrint ? 5 : 6.5) && vis.shape !== 'x';
+    const fs = Math.max(pr * 1.08, esPrint ? 13 : 0);
 
     let g = '';
     if (isSel || isHi) {

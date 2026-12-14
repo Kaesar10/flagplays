@@ -310,12 +310,12 @@ function cajaDeLaJugada(play, showDefense) {
  * Recorta el SVG del diagrama al contenido. Devuelve el SVG original si no
  * hay nada que recortar.
  */
-function svgRecortado(svg, play, width, height, opts) {
+function svgRecortado(svg, play, width, height, opts, W = width, H = height) {
   const showDefense = opts.showDefense !== false;
   const caja = cajaDeLaJugada(play, showDefense);
   if (!caja) return svg;
   const view = RT.viewForPlay
-    ? RT.viewForPlay(play, { mode: 'print', width, height, padding: opts.padding ?? 10, showEZ: opts.showEZ })
+    ? RT.viewForPlay(play, { mode: 'print', width: W, height: H, padding: opts.padding ?? 10, showEZ: opts.showEZ })
     : null;
   const fieldToPx = RT.fieldToPx;
   if (!view || typeof fieldToPx !== 'function') return svg;
@@ -343,59 +343,50 @@ function svgRecortado(svg, play, width, height, opts) {
   }
   const a = fieldToPx({ x: x0, y: y0 }, view);
   const b = fieldToPx({ x: x1, y: y1 }, view);
-  // En píxeles, y crece hacia abajo: se ordenan los extremos.
   let px0 = Math.min(a.x, b.x);
   let px1 = Math.max(a.x, b.x);
   let py0 = Math.min(a.y, b.y);
   let py1 = Math.max(a.y, b.y);
 
-  // Ajuste al aspecto del recuadro.
-  const aspecto = width / height;
-  let cw = px1 - px0;
-  let ch = py1 - py0;
-  if (cw / ch > aspecto) {
-    const nuevo = cw / aspecto;
+  // Ajuste al aspecto del hueco: se añade campo (no se recorta) para que el
+  // dibujo llene la celda en lugar de dejar franjas blancas.
+  const aspecto = W / H;
+  if ((px1 - px0) / (py1 - py0) > aspecto) {
+    const alto = (px1 - px0) / aspecto;
     const c = (py0 + py1) / 2;
-    py0 = c - nuevo / 2;
-    py1 = c + nuevo / 2;
+    py0 = c - alto / 2;
+    py1 = c + alto / 2;
   } else {
-    const nuevo = ch * aspecto;
+    const ancho = (py1 - py0) * aspecto;
     const c = (px0 + px1) / 2;
-    px0 = c - nuevo / 2;
-    px1 = c + nuevo / 2;
+    px0 = c - ancho / 2;
+    px1 = c + ancho / 2;
   }
+
   // Zoom del usuario: menos recuadro = dibujo más grande.
   if (zoom !== 1) {
     const c = { x: (px0 + px1) / 2, y: (py0 + py1) / 2 };
-    cw = (px1 - px0) / zoom;
-    ch = (py1 - py0) / zoom;
-    px0 = c.x - cw / 2;
-    px1 = c.x + cw / 2;
-    py0 = c.y - ch / 2;
-    py1 = c.y + ch / 2;
+    const zoomW = (px1 - px0) / zoom;
+    const zoomH = (py1 - py0) / zoom;
+    px0 = c.x - zoomW / 2;
+    px1 = c.x + zoomW / 2;
+    py0 = c.y - zoomH / 2;
+    py1 = c.y + zoomH / 2;
   }
-  // Nunca recortar fuera del campo: si una ruta se sale, se ve el borde.
+
+  // Se desplaza (sin deformar) para que quepa dentro del campo.
   const rect = RT.fieldRectPx ? RT.fieldRectPx(view) : null;
   if (rect) {
     const m = 2;
-    px0 = Math.max(rect.x - m, px0);
-    px1 = Math.min(rect.x + rect.w + m, px1);
-    py0 = Math.max(rect.y - m, py0);
-    py1 = Math.min(rect.y + rect.h + m, py1);
-    // Si al recortar se rompe el aspecto, se vuelve a cuadrar hacia dentro.
-    let cw2 = px1 - px0;
-    let ch2 = py1 - py0;
-    if (cw2 / ch2 > aspecto) {
-      const nuevoW = ch2 * aspecto;
-      const c = (px0 + px1) / 2;
-      px0 = Math.max(rect.x - m, c - nuevoW / 2);
-      px1 = Math.min(rect.x + rect.w + m, c + nuevoW / 2);
-    } else {
-      const nuevoH = cw2 / aspecto;
-      const c = (py0 + py1) / 2;
-      py0 = Math.max(rect.y - m, c - nuevoH / 2);
-      py1 = Math.min(rect.y + rect.h + m, c + nuevoH / 2);
-    }
+    const dentro = (a0, a1, min, max) => {
+      if (a1 - a0 >= max - min) return [(min + max) / 2 - (a1 - a0) / 2, (min + max) / 2 + (a1 - a0) / 2];
+      let p0 = a0;
+      if (p0 < min) p0 = min;
+      if (p0 + (a1 - a0) > max) p0 = max - (a1 - a0);
+      return [p0, p0 + (a1 - a0)];
+    };
+    [px0, px1] = dentro(px0, px1, rect.x - m, rect.x + rect.w + m);
+    [py0, py1] = dentro(py0, py1, rect.y - m, rect.y + rect.h + m);
   }
 
   const inner = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
@@ -411,22 +402,27 @@ function svgFor(play, width, height, extra = {}) {
   const fn = RT && RT.playToSVG;
   if (typeof fn !== 'function' || !play) return '';
   try {
+    // Se dibuja a 3x y luego se muestra al tamaño de la celda: así los círculos
+    // de los jugadores quedan finos respecto al campo (antes parecían enormes).
+    const K = 3;
+    const W = Math.round(width * K);
+    const H = Math.round(height * K);
     const opts = {
-      width,
-      height,
+      width: W,
+      height: H,
       mode: 'print',
       showLabels: true,
       showDefense: true,
       showRoutes: true,
       bg: true,
-      padding: 10,
+      padding: 10 * K,
       ...extra,
     };
     const svg = fn(play, opts);
     if (typeof svg !== 'string' || !svg) return '';
     // Recorte al contenido: aquí está la ganancia de tamaño.
     if (opts.fitDiagram === false) return svg;
-    return svgRecortado(svg, play, width, height, opts);
+    return svgRecortado(svg, play, width, height, opts, W, H);
   } catch {
     return '';
   }
