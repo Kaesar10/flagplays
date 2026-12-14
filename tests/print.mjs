@@ -347,4 +347,42 @@ if (rendererReady) {
 
 eq(JSON.stringify(plays), playsSnapshot, 'los generadores no mutan las jugadas de entrada');
 
+
+// ---------- muñequera: diagramas recortados y ampliables ----------
+{
+  const jugada = {
+    id: 'j1',
+    name: 'Prueba',
+    field: { width: 30, depth: 24, ez: 10 },
+    players: [
+      { id: 'a', team: 'offense', role: 'qb', label: 'QB', pos: { x: 0, y: -4 } },
+      { id: 'b', team: 'offense', role: 'wr', label: 'X', pos: { x: -8, y: 0 }, path: [{ x: -8, y: 6 }, { x: -4, y: 9 }] },
+    ],
+    ball: { targetId: 'b', releaseAt: 0.9, passes: [] },
+    meta: { createdAt: 1, updatedAt: 1 },
+  };
+  const html = renderWristbandSheet([jugada], { playsPerCard: 1, showDefense: true });
+  const crop = html.match(/<svg[^>]*class="pr-dg-crop"[^>]*viewBox="([^"]+)"/);
+  ok(!!crop, 'la muñequera recorta el diagrama al contenido');
+  if (crop) {
+    const [, , w, h] = crop[1].split(' ').map(Number);
+    ok(w < 150 && h < 110, `el recorte es menor que el marco (${w.toFixed(0)}×${h.toFixed(0)})`);
+  }
+  const sinRecorte = renderWristbandSheet([jugada], { playsPerCard: 1, fitDiagram: false });
+  ok(!/pr-dg-crop/.test(sinRecorte), 'se puede desactivar el recorte');
+
+  const grande = renderWristbandSheet([jugada], { playsPerCard: 1, diagramZoom: 1.45 });
+  const cGrande = grande.match(/viewBox="([^"]+)"/);
+  const cNormal = html.match(/viewBox="([^"]+)"/);
+  if (cGrande && cNormal) {
+    const area = (v) => {
+      const [, , w, h] = v.split(' ').map(Number);
+      return w * h;
+    };
+    ok(area(cGrande[1]) < area(cNormal[1]), 'el tamaño «muy grande» recorta más y amplía el dibujo');
+  } else {
+    ok(false, 'hay viewBox en ambos casos');
+  }
+}
+
 console.log(`\nprint.mjs OK — ${passed} asertos superados.`);

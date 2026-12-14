@@ -274,11 +274,144 @@ function durationOf(play) {
 // Diagramas (delegados en el renderer, modo 'print' = fondo claro)
 // ---------------------------------------------------------------------------
 
+/**
+ * Encuadre del diagrama: caja en yardas que contiene la jugada.
+ * Sin esto, cada celda dibuja los 41 m de campo completo y los jugadores
+ * quedan diminutos.
+ */
+function cajaDeLaJugada(play, showDefense) {
+  const pts = [];
+  for (const p of play.players || []) {
+    if (!showDefense && p.team === 'defense') continue;
+    if (p.pos) pts.push(p.pos);
+    for (const q of p.path || []) pts.push(q);
+    for (const q of p.motion || []) pts.push(q);
+  }
+  const ball = play.ball || {};
+  if (ball.anchor) pts.push(ball.anchor);
+  for (const q of ball.path || []) pts.push(q);
+  if (!pts.length) return null;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const p of pts) {
+    const x = Number(p.x) || 0;
+    const y = Number(p.y) || 0;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+  }
+  return { x0, y0, x1, y1 };
+}
+
+/**
+ * Recorta el SVG del diagrama al contenido. Devuelve el SVG original si no
+ * hay nada que recortar.
+ */
+function svgRecortado(svg, play, width, height, opts) {
+  const showDefense = opts.showDefense !== false;
+  const caja = cajaDeLaJugada(play, showDefense);
+  if (!caja) return svg;
+  const view = RT.viewForPlay
+    ? RT.viewForPlay(play, { mode: 'print', width, height, padding: opts.padding ?? 10, showEZ: opts.showEZ })
+    : null;
+  const fieldToPx = RT.fieldToPx;
+  if (!view || typeof fieldToPx !== 'function') return svg;
+
+  const zoom = Number(opts.diagramZoom) || 1;
+  // Margen alrededor de la jugada y tamaño mínimo (para no hacer un zoom loco
+  // cuando la jugada es un solo jugador quieto).
+  const margenY = Math.max(3, (caja.y1 - caja.y0) * 0.14);
+  const margenX = Math.max(4, (caja.x1 - caja.x0) * 0.14);
+  let x0 = caja.x0 - margenX;
+  let x1 = caja.x1 + margenX;
+  let y0 = caja.y0 - margenY;
+  let y1 = caja.y1 + margenY;
+  const minAncho = 18;
+  const minAlto = 11;
+  if (x1 - x0 < minAncho) {
+    const c = (x0 + x1) / 2;
+    x0 = c - minAncho / 2;
+    x1 = c + minAncho / 2;
+  }
+  if (y1 - y0 < minAlto) {
+    const c = (y0 + y1) / 2;
+    y0 = c - minAlto / 2;
+    y1 = c + minAlto / 2;
+  }
+  const a = fieldToPx({ x: x0, y: y0 }, view);
+  const b = fieldToPx({ x: x1, y: y1 }, view);
+  // En píxeles, y crece hacia abajo: se ordenan los extremos.
+  let px0 = Math.min(a.x, b.x);
+  let px1 = Math.max(a.x, b.x);
+  let py0 = Math.min(a.y, b.y);
+  let py1 = Math.max(a.y, b.y);
+
+  // Ajuste al aspecto del recuadro.
+  const aspecto = width / height;
+  let cw = px1 - px0;
+  let ch = py1 - py0;
+  if (cw / ch > aspecto) {
+    const nuevo = cw / aspecto;
+    const c = (py0 + py1) / 2;
+    py0 = c - nuevo / 2;
+    py1 = c + nuevo / 2;
+  } else {
+    const nuevo = ch * aspecto;
+    const c = (px0 + px1) / 2;
+    px0 = c - nuevo / 2;
+    px1 = c + nuevo / 2;
+  }
+  // Zoom del usuario: menos recuadro = dibujo más grande.
+  if (zoom !== 1) {
+    const c = { x: (px0 + px1) / 2, y: (py0 + py1) / 2 };
+    cw = (px1 - px0) / zoom;
+    ch = (py1 - py0) / zoom;
+    px0 = c.x - cw / 2;
+    px1 = c.x + cw / 2;
+    py0 = c.y - ch / 2;
+    py1 = c.y + ch / 2;
+  }
+  // Nunca recortar fuera del campo: si una ruta se sale, se ve el borde.
+  const rect = RT.fieldRectPx ? RT.fieldRectPx(view) : null;
+  if (rect) {
+    const m = 2;
+    px0 = Math.max(rect.x - m, px0);
+    px1 = Math.min(rect.x + rect.w + m, px1);
+    py0 = Math.max(rect.y - m, py0);
+    py1 = Math.min(rect.y + rect.h + m, py1);
+    // Si al recortar se rompe el aspecto, se vuelve a cuadrar hacia dentro.
+    let cw2 = px1 - px0;
+    let ch2 = py1 - py0;
+    if (cw2 / ch2 > aspecto) {
+      const nuevoW = ch2 * aspecto;
+      const c = (px0 + px1) / 2;
+      px0 = Math.max(rect.x - m, c - nuevoW / 2);
+      px1 = Math.min(rect.x + rect.w + m, c + nuevoW / 2);
+    } else {
+      const nuevoH = cw2 / aspecto;
+      const c = (py0 + py1) / 2;
+      py0 = Math.max(rect.y - m, c - nuevoH / 2);
+      py1 = Math.min(rect.y + rect.h + m, c + nuevoH / 2);
+    }
+  }
+
+  const inner = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+  if (!inner) return svg;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" class="pr-dg-crop" width="${width}" height="${height}" ` +
+    `viewBox="${px0.toFixed(2)} ${py0.toFixed(2)} ${(px1 - px0).toFixed(2)} ${(py1 - py0).toFixed(2)}" ` +
+    `preserveAspectRatio="xMidYMid meet">${inner}</svg>`
+  );
+}
+
 function svgFor(play, width, height, extra = {}) {
   const fn = RT && RT.playToSVG;
   if (typeof fn !== 'function' || !play) return '';
   try {
-    const svg = fn(play, {
+    const opts = {
       width,
       height,
       mode: 'print',
@@ -288,8 +421,12 @@ function svgFor(play, width, height, extra = {}) {
       bg: true,
       padding: 10,
       ...extra,
-    });
-    return typeof svg === 'string' ? svg : '';
+    };
+    const svg = fn(play, opts);
+    if (typeof svg !== 'string' || !svg) return '';
+    // Recorte al contenido: aquí está la ganancia de tamaño.
+    if (opts.fitDiagram === false) return svg;
+    return svgRecortado(svg, play, width, height, opts);
   } catch {
     return '';
   }
@@ -356,7 +493,7 @@ export function renderWristbandSheet(plays, opts = {}) {
   const numW = showNumber ? clamp(rowH * 0.9, 5, Math.max(6, innerW * 0.2)) : 0;
   let dgH = Math.min(rowH - gap * 2, 34);
   let dgW = Math.max(2, dgH * SVG_RATIO);
-  const dgMaxW = innerW * (per === 1 ? 1 : 0.52);
+  const dgMaxW = innerW * (per === 1 ? 1 : per === 2 ? 0.66 : per <= 4 ? 0.6 : 0.54);
   if (dgW > dgMaxW) {
     dgW = dgMaxW;
     dgH = dgW / SVG_RATIO;
@@ -402,7 +539,13 @@ export function renderWristbandSheet(plays, opts = {}) {
       rowsHTML.push(
         `<div class="${rowClass}">` +
           (showNumber ? `<div class="pr-wb-no">${callNo}</div>` : '') +
-          (showDiagram ? diagramHTML(play, 'pr-wb-dg', 150, 110, { showDefense }) : '') +
+          (showDiagram
+            ? diagramHTML(play, 'pr-wb-dg', 150, 110, {
+                showDefense,
+                fitDiagram: o.fitDiagram,
+                diagramZoom: o.diagramZoom,
+              })
+            : '') +
           (info ? `<div class="pr-wb-info">${info}</div>` : '') +
           '</div>'
       );
@@ -489,7 +632,13 @@ export function renderCallSheet(playbook, opts = {}) {
             }${sub ? `<span class="pr-call-sub">${esc(sub)}</span>` : ''}</td>` +
             (showNotes ? `<td class="pr-c-notes">${esc(clip(play.notes || '', 90))}</td>` : '') +
             '<td class="pr-c-vs"></td>' +
-            (showDiagram ? `<td class="pr-c-dg">${diagramHTML(play, 'pr-call-dg', 160, 112, { showDefense: optBool(o, ['showDefense'], true) })}</td>` : '') +
+            (showDiagram
+    ? `<td class="pr-c-dg">${diagramHTML(play, 'pr-call-dg', 160, 112, {
+        showDefense: optBool(o, ['showDefense'], true),
+        fitDiagram: o.fitDiagram,
+        diagramZoom: o.diagramZoom,
+      })}</td>`
+    : '') +
             '</tr>'
           );
         })
@@ -634,7 +783,13 @@ export function renderPocketCards(plays, opts = {}) {
     return (
       `<article class="pr-pc-card${cardCut}">` +
       (head ? `<header class="pr-pc-head">${head}</header>` : '') +
-      (showDiagram ? diagramHTML(card.play, 'pr-pc-dg', 160, 112, { showDefense: optBool(o, ['showDefense'], true) }) : '') +
+      (showDiagram
+    ? diagramHTML(card.play, 'pr-pc-dg', 160, 112, {
+        showDefense: optBool(o, ['showDefense'], true),
+        fitDiagram: o.fitDiagram,
+        diagramZoom: o.diagramZoom,
+      })
+    : '') +
       '</article>'
     );
   }
@@ -691,7 +846,13 @@ export function renderPlayGridSheet(plays, opts = {}) {
     return (
       `<article class="pr-grid-cell${cellCut}" style="width:${mm(cellW)};height:${mm(cellH)}">` +
       (head ? `<header class="pr-grid-head">${head}</header>` : '') +
-      (showDiagram ? diagramHTML(card.play, 'pr-grid-dg', 320, 240, { showDefense: optBool(o, ['showDefense'], true) }) : '') +
+      (showDiagram
+    ? diagramHTML(card.play, 'pr-grid-dg', 320, 240, {
+        showDefense: optBool(o, ['showDefense'], true),
+        fitDiagram: o.fitDiagram,
+        diagramZoom: o.diagramZoom,
+      })
+    : '') +
       '</article>'
     );
   }
@@ -1034,6 +1195,13 @@ const MODAL_TEMPLATE = `
         </section>
 
         <section class="pr-group">
+          <h3 class="pr-label">Tamaño del dibujo</h3>
+          <label class="pr-check"><input type="checkbox" data-pr-field="fitDiagram"><span>Ajustar al contenido</span></label>
+          <div class="pr-seg" data-pr-field="diagramZoom" role="group" aria-label="Tamaño del dibujo"></div>
+          <p class="pr-hint">«Ajustar al contenido» recorta el campo vacío para que la jugada ocupe toda la celda.</p>
+        </section>
+
+        <section class="pr-group">
           <h3 class="pr-label">Numeración</h3>
           <label class="pr-field pr-field-inline"><span>Numerar desde</span>
             <input type="number" class="pr-input pr-input-sm" data-pr-field="startNumber" min="0" max="999" step="1" inputmode="numeric">
@@ -1121,6 +1289,8 @@ function initialConfig(defaults) {
     cols: clampInt(d.cols, 0, 12, 0),
     rows: clampInt(d.rows, 0, 12, 0),
     showDiagram: d.showDiagram !== false,
+    fitDiagram: d.fitDiagram !== false,
+    diagramZoom: [1, 1.2, 1.45].includes(Number(d.diagramZoom)) ? Number(d.diagramZoom) : 1,
     showName: d.showName !== false,
     showNumber: d.showNumber !== false && d.showNumbers !== false,
     showNotes: d.showNotes === true,
@@ -1242,6 +1412,14 @@ export function openPrintDialog(input = {}, extra = {}) {
     }
   }
   buildSegment(perCardSegEl, 'playsPerCard', PER_CARD_OPTIONS);
+  const zoomSegEl = host.querySelector('[data-pr-field="diagramZoom"]');
+  if (zoomSegEl) {
+    buildSegment(zoomSegEl, 'diagramZoom', [
+      { value: '1', label: 'Normal' },
+      { value: '1.2', label: 'Grande' },
+      { value: '1.45', label: 'Muy grande' },
+    ]);
+  }
 
   // Lista de jugadas (nombre + categoría + orden).
   function moveButton(direction, ariaLabel, icon) {
@@ -1432,6 +1610,8 @@ export function openPrintDialog(input = {}, extra = {}) {
       paper: ui.paper,
       playsPerCard: ui.playsPerCard,
       showDiagram: ui.showDiagram,
+    fitDiagram: ui.fitDiagram,
+    diagramZoom: Number(ui.diagramZoom) || 1,
       showName: ui.showName,
       showNumber: ui.showNumber,
       showNotes: ui.showNotes,
