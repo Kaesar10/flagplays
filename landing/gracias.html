@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gracias por tu compra — FlagPlays</title>
-  <meta name="description" content="Tu compra de FlagPlays se ha completado. Descarga la app para Windows y para Android.">
+  <title>Tu compra — FlagPlays</title>
+  <meta name="description" content="Verifica tu compra de FlagPlays y descarga la app para Windows y para Android.">
   <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0e1f14">
   <link rel="stylesheet" href="landing.css">
   <style>
@@ -33,6 +34,15 @@
       width: 64px;
       height: 64px;
       filter: drop-shadow(0 0 26px rgba(158, 240, 26, .45));
+    }
+
+    .sello-error {
+      color: #fbbf24;
+      background: radial-gradient(closest-side, rgba(251, 191, 36, .14), transparent 78%);
+    }
+
+    .sello-error svg {
+      filter: none;
     }
 
     .gracias h1 {
@@ -85,6 +95,41 @@
 
     .descarga-alt a {
       color: var(--acento);
+    }
+
+    .descarga-alt button {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--acento);
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .btn[disabled] {
+      opacity: .45;
+      cursor: default;
+    }
+
+    .estado-compra {
+      max-width: 620px;
+      margin: 28px auto 0;
+      padding: 16px 18px;
+      border: 1px solid var(--borde-claro);
+      border-radius: 12px;
+      background: rgba(158, 240, 26, .06);
+      color: var(--texto-tenue);
+      text-align: left;
+      font-size: .95rem;
+    }
+
+    .estado-compra a {
+      color: var(--acento);
+    }
+
+    [hidden] {
+      display: none !important;
     }
 
     .pasos {
@@ -178,21 +223,28 @@
   </header>
 
   <main class="gracias">
-    <div class="sello" aria-hidden="true">
+    <div class="sello" id="sello-ok" aria-hidden="true" hidden>
       <svg viewBox="0 0 64 64" fill="none" focusable="false">
         <circle cx="32" cy="32" r="29" stroke="currentColor" stroke-width="3" opacity=".35"/>
         <path class="sello-tick" pathLength="1" d="M18 33l9.5 9.5L46 23" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </div>
+    <div class="sello sello-error" id="sello-error" aria-hidden="true" hidden>
+      <svg viewBox="0 0 64 64" fill="none" focusable="false">
+        <circle cx="32" cy="32" r="29" stroke="currentColor" stroke-width="3" opacity=".35"/>
+        <path d="M32 18v18" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+        <path d="M32 43v2" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+    </div>
 
-    <p class="etiqueta">Pago completado</p>
-    <h1>Gracias. Ya tienes tu licencia</h1>
-    <p class="gracias-intro">
-      Tu compra se ha completado correctamente. Ya puedes descargar FlagPlays para Windows
-      o para Android. La licencia es de por vida: no hay suscripción ni cuota mensual.
+    <p class="etiqueta" id="etiqueta-estado">Verificando tu compra…</p>
+    <h1 id="titulo-gracias">Un momento, comprobando tu pago</h1>
+    <p class="gracias-intro" id="intro-gracias" role="status" aria-live="polite">
+      Estamos consultando con Stripe el estado de tu compra. No cierres esta página.
     </p>
+    <div class="estado-compra" id="estado-compra" role="alert" hidden></div>
 
-    <section aria-labelledby="titulo-descargas">
+    <section id="descargas" aria-labelledby="titulo-descargas" hidden>
       <h2 id="titulo-descargas">Descarga tu app</h2>
 
       <div class="grid">
@@ -211,9 +263,9 @@
               Instalador 1.1.0 · 2,5 MB · no pide administrador
             </span>
           </figcaption>
-          <a class="btn btn-primario descarga-accion" href="../dist/Instalador-FlagPlays-1.1.0.exe" download="Instalador-FlagPlays-1.1.0.exe">
+          <button type="button" class="btn btn-primario descarga-accion" data-descarga="windows" disabled>
             Descargar instalador (.exe)
-          </a>
+          </button>
           <p class="descarga-nota">Doble clic al instalador y sigue el asistente. Queda en el menú Inicio como «FlagPlays».</p>
         </figure>
 
@@ -232,21 +284,21 @@
               APK · 0,4 MB · funciona sin conexión
             </span>
           </figcaption>
-          <a class="btn btn-primario descarga-accion" href="../dist/FlagPlays.apk" download="FlagPlays.apk">
+          <button type="button" class="btn btn-primario descarga-accion" data-descarga="android" disabled>
             Descargar APK
-          </a>
+          </button>
           <p class="descarga-nota">Pasa el APK al teléfono, ábrelo y acepta «instalar apps desconocidas» para esa aplicación.</p>
         </figure>
       </div>
 
       <p class="descarga-alt">
         ¿Prefieres no instalar nada? Baja la carpeta portable para Windows:
-        <a href="../dist/FlagPlays-Windows-x64.zip" download="FlagPlays-Windows-x64.zip">FlagPlays-Windows-x64.zip</a>
+        <button type="button" data-descarga="portable" disabled>FlagPlays-Windows-x64.zip</button>
         (0,7 MB).
       </p>
     </section>
 
-    <ol class="pasos">
+    <ol class="pasos" id="pasos" hidden>
       <li><strong>Descarga</strong> la app de tu aparato. Es la misma en Windows, Android y navegador.</li>
       <li><strong>Instálala.</strong> No hace falta crear ninguna cuenta.</li>
       <li><strong>Tus jugadas se guardan en tu dispositivo.</strong> Nada sale de tu equipo.</li>
@@ -262,7 +314,19 @@
       <img class="footer-icono" src="logo.svg" alt="" width="18" height="18" decoding="async">
       © 2026 FlagPlays
     </p>
+    <nav class="footer-legal" aria-label="Información legal">
+      <a href="../docs/terminos.html">Términos y condiciones</a>
+      <a href="../docs/privacidad.html">Privacidad</a>
+      <a href="../docs/aviso-legal.html">Aviso legal</a>
+      <a href="../docs/licencia.html">Licencia</a>
+    </nav>
   </footer>
+
+  <noscript>
+    <div class="estado-compra" style="max-width:620px;margin:0 auto 32px">
+      Para verificar tu compra y mostrarte las descargas necesitas activar JavaScript en el navegador.
+    </div>
+  </noscript>
 
   <script>
     // Entrada suave de las tarjetas: sólo si el navegador puede y el
@@ -292,6 +356,83 @@
           elemento.classList.add('visible');
         });
       });
+    })();
+  </script>
+  <script>
+    // Entrega verificada: no se muestra ninguna descarga hasta que el servidor confirma con
+    // Stripe que esta sesión de Checkout está pagada. El session_id llega en el success_url.
+    (function () {
+      var id = new URLSearchParams(window.location.search).get('session_id') || '';
+      var etiqueta = document.getElementById('etiqueta-estado');
+      var titulo = document.getElementById('titulo-gracias');
+      var intro = document.getElementById('intro-gracias');
+      var caja = document.getElementById('estado-compra');
+      var descargas = document.getElementById('descargas');
+      var pasos = document.getElementById('pasos');
+      var selloOk = document.getElementById('sello-ok');
+      var selloError = document.getElementById('sello-error');
+      var botones = document.querySelectorAll('[data-descarga]');
+
+      function noVerificado(tituloTexto, texto) {
+        etiqueta.textContent = 'Compra no verificada';
+        titulo.textContent = tituloTexto;
+        intro.textContent = texto;
+        intro.hidden = true;
+        caja.hidden = false;
+        pasos.hidden = true;
+        selloOk.hidden = true;
+        selloError.hidden = false;
+        caja.innerHTML = 'Si acabas de pagar y no ves tus descargas, vuelve a abrir el enlace de confirmación que te mostró Stripe o escríbenos desde el correo de tu recibo. ' +
+          '<a href="index.html#precios">Volver a la página de compra</a>.';
+      }
+
+      if (!/^cs_(live|test)_[A-Za-z0-9]{10,}$/.test(id)) {
+        noVerificado('No hemos podido verificar tu compra',
+          'Este enlace no incluye el identificador de tu compra.');
+        return;
+      }
+
+      function activar(datos) {
+        etiqueta.textContent = 'Pago completado';
+        titulo.textContent = 'Gracias. Ya tienes tu licencia';
+        intro.hidden = false;
+        intro.textContent = 'Tu compra se ha completado correctamente. Ya puedes descargar FlagPlays para Windows ' +
+          'o para Android. La licencia es de por vida: no hay suscripción ni cuota mensual.';
+        caja.hidden = true;
+        descargas.hidden = false;
+        pasos.hidden = false;
+        selloOk.hidden = false;
+        selloError.hidden = true;
+        descargas.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('visible'); });
+        botones.forEach(function (boton) {
+          var url = datos.descargas && datos.descargas[boton.getAttribute('data-descarga')];
+          if (!url) { boton.hidden = true; return; }
+          boton.disabled = false;
+          boton.addEventListener('click', function () { window.location.assign(url); });
+        });
+        descargas.querySelector('[data-descarga="windows"]').focus();
+      }
+
+      var intentos = 0;
+      function comprobar() {
+        fetch('/api/compra?session_id=' + encodeURIComponent(id), { cache: 'no-store' })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, datos: d }; }); })
+          .then(function (r) {
+            if (r.ok && r.datos && r.datos.pagado) { activar(r.datos); return; }
+            if (r.ok && r.datos && r.datos.pagado === false && intentos < 3) {
+              intentos += 1;
+              setTimeout(comprobar, 2000);
+              return;
+            }
+            noVerificado('Aún no podemos darte acceso',
+              (r.datos && r.datos.error) || 'Tu pago todavía no figura como completado. Espera unos segundos y recarga esta página.');
+          })
+          .catch(function () {
+            noVerificado('No hemos podido comprobar tu pago',
+              'Ha fallado la conexión. Recarga esta página en unos segundos: no se te ha cobrado dos veces.');
+          });
+      }
+      comprobar();
     })();
   </script>
 </body>

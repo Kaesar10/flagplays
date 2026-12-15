@@ -27,7 +27,7 @@
 // `node server.mjs` a secas ya lee las variables. Las variables ya definidas en el entorno real
 // (panel de Render, shell) tienen prioridad y no se sobrescriben.
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { createReadStream, readFileSync } from 'node:fs';
 import { appendFile, readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,7 +80,8 @@ const MIME = {
   '.md': 'text/markdown; charset=utf-8',
 };
 
-const STRIPE_API = 'https://api.stripe.com/v1';
+// La variable STRIPE_API_BASE solo se usa en las pruebas locales para apuntar a un Stripe falso.
+const STRIPE_API = (process.env.STRIPE_API_BASE || 'https://api.stripe.com/v1').replace(/\/+$/, '');
 const MAX_BODY_BYTES = 1_000_000;
 
 // ---------- utilidades HTTP ----------
@@ -131,8 +132,11 @@ async function createCheckoutSession({ priceId, baseUrl }) {
   params.set('mode', 'payment');
   params.set('line_items[0][price]', priceId);
   params.set('line_items[0][quantity]', '1');
-  params.set('success_url', baseUrl + '/landing/gracias.html');
-  params.set('cancel_url', baseUrl + '/landing/');
+  // Stripe sustituye {CHECKOUT_SESSION_ID} por la sesión real. La página de gracias usa ese
+  // identificador para preguntar al servidor si la compra está pagada antes de dar las descargas.
+  params.set('success_url', baseUrl + '/landing/gracias.html?session_id={CHECKOUT_SESSION_ID}');
+  params.set('cancel_url', baseUrl + '/landing/#precios');
+  params.set('metadata[producto]', 'flagplays');
 
   const response = await fetch(STRIPE_API + '/checkout/sessions', {
     method: 'POST',
@@ -169,12 +173,166 @@ function parseSignatureHeader(header) {
 function verifySignature(payload, header, secret) {
   const { timestamp, firmas } = parseSignatureHeader(header);
   if (!timestamp || firmas.length === 0) return false;
+  // Stripe recomienda tolerar como mucho cinco minutos de desfase (evita reenviar eventos viejos).
+  const edad = Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp));
+  if (!Number.isFinite(edad) || edad > 300) return false;
   const esperado = createHmac('sha256', secret).update(timestamp + '.' + payload).digest('hex');
   const esperadoBuf = Buffer.from(esperado, 'utf8');
   return firmas.some((firma) => {
     const firmaBuf = Buffer.from(firma, 'utf8');
     return firmaBuf.length === esperadoBuf.length && timingSafeEqual(firmaBuf, esperadoBuf);
   });
+}
+
+// ---------- entrega verificada de las descargas ----------
+
+// Los únicos ficheros que se entregan tras pagar. Se sirven por /api/descarga, nunca como
+// estáticos: así la página de gracias y los enlaces no son un acceso gratuito a la app.
+const ENTREGAS = {
+  windows: {
+    ruta: 'dist/Instalador-FlagPlays-1.1.0.exe',
+    nombre: 'Instalador-FlagPlays-1.1.0.exe',
+    tipo: 'application/vnd.microsoft.portable-executable',
+  },
+  android: {
+    ruta: 'dist/FlagPlays.apk',
+    nombre: 'FlagPlays.apk',
+    tipo: 'application/vnd.android.package-archive',
+  },
+  portable: {
+    ruta: 'dist/FlagPlays-Windows-x64.zip',
+    nombre: 'FlagPlays-Windows-x64.zip',
+    tipo: 'application/zip',
+  },
+};
+
+const SESION_ID_RE = /^cs_(live|test)_[A-Za-z0-9]{10,}$/;
+const verificadas = new Map(); // sesión -> { ok, hasta }
+const VERIFICACION_MS = 5 * 60 * 1000;
+
+async function getCheckoutSession(sessionId) {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) {
+    const err = new Error('Pago no configurado.');
+    err.code = 'NO_KEY';
+    throw err;
+  }
+  const response = await fetch(STRIPE_API + '/checkout/sessions/' + encodeURIComponent(sessionId), {
+    headers: { Authorization: 'Bearer ' + key },
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    const err = new Error((data && data.error && data.error.message) || 'Stripe respondió ' + response.status);
+    err.code = 'STRIPE_ERROR';
+    err.status = response.status;
+    throw err;
+  }
+  return data;
+}
+
+function sesionPagada(session) {
+  return (
+    session &&
+    session.object === 'checkout.session' &&
+    session.mode === 'payment' &&
+    session.status === 'complete' &&
+    session.payment_status === 'paid' &&
+    session.metadata &&
+    session.metadata.producto === 'flagplays'
+  );
+}
+
+// Firma el enlace de descarga con un HMAC derivado de la clave de Stripe. Sin la firma, el
+// endpoint de descarga no sirve nada aunque se conozca el identificador de la sesión.
+function firmaDescarga(sessionId, archivo) {
+  return createHmac('sha256', process.env.STRIPE_SECRET_KEY || '')
+    .update('descarga|' + sessionId + '|' + archivo)
+    .digest('hex')
+    .slice(0, 32);
+}
+
+function firmaValida(recibida, sessionId, archivo) {
+  const esperada = Buffer.from(firmaDescarga(sessionId, archivo), 'utf8');
+  const dada = Buffer.from(String(recibida || ''), 'utf8');
+  return dada.length === esperada.length && timingSafeEqual(dada, esperada);
+}
+
+async function handleEstadoCompra(req, res, url) {
+  if (req.method !== 'GET') {
+    return sendJson(res, 405, { error: 'Método no permitido: usa GET.' });
+  }
+  const sessionId = url.searchParams.get('session_id') || '';
+  if (!SESION_ID_RE.test(sessionId)) {
+    return sendJson(res, 400, { pagado: false, error: 'Falta el identificador de tu compra.' });
+  }
+
+  const guardada = verificadas.get(sessionId);
+  let session;
+  if (guardada && guardada.hasta > Date.now()) {
+    session = guardada.session;
+  } else {
+    try {
+      session = await getCheckoutSession(sessionId);
+    } catch (err) {
+      if (err.code === 'NO_KEY') {
+        return sendJson(res, 503, { pagado: false, error: 'No se puede verificar el pago ahora mismo.' });
+      }
+      if (err.status === 404 || err.status === 400) {
+        return sendJson(res, 404, { pagado: false, error: 'No existe ninguna compra con ese identificador.' });
+      }
+      console.error('[entrega] no se pudo consultar la sesión de Stripe: ' + err.message);
+      return sendJson(res, 502, { pagado: false, error: 'No se pudo verificar el pago ahora mismo. Inténtalo de nuevo en un minuto.' });
+    }
+  }
+
+  if (!sesionPagada(session)) {
+    // No se cachea: una sesión puede pasar a pagada en cuanto Stripe confirma el cobro.
+    return sendJson(res, 200, { pagado: false });
+  }
+  verificadas.set(sessionId, { session, hasta: Date.now() + VERIFICACION_MS });
+
+  const descargas = {};
+  for (const archivo of Object.keys(ENTREGAS)) {
+    const firma = firmaDescarga(sessionId, archivo);
+    const qs = new URLSearchParams({ sesion: sessionId, archivo, firma });
+    descargas[archivo] = '/api/descarga?' + qs.toString();
+  }
+  return sendJson(res, 200, { pagado: true, descargas });
+}
+
+async function handleDescarga(req, res, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return sendJson(res, 405, { error: 'Método no permitido: usa GET.' });
+  }
+  const archivo = url.searchParams.get('archivo') || '';
+  const sessionId = url.searchParams.get('sesion') || '';
+  const entrega = Object.prototype.hasOwnProperty.call(ENTREGAS, archivo) ? ENTREGAS[archivo] : null;
+  if (!entrega || !SESION_ID_RE.test(sessionId) || !firmaValida(url.searchParams.get('firma'), sessionId, archivo)) {
+    return sendJson(res, 403, { error: 'Enlace de descarga no válido. Abre de nuevo la página de tu compra.' });
+  }
+
+  const ruta = join(ROOT, entrega.ruta);
+  let info;
+  try {
+    info = await stat(ruta);
+  } catch {
+    console.error('[entrega] falta el fichero ' + entrega.ruta);
+    return sendJson(res, 404, { error: 'Ese archivo todavía no está disponible. Escríbenos para que te lo enviemos.' });
+  }
+
+  res.writeHead(200, {
+    'Content-Type': entrega.tipo,
+    'Content-Length': info.size,
+    'Content-Disposition': 'attachment; filename="' + entrega.nombre + '"',
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+  });
+  if (req.method === 'HEAD') return res.end();
+  createReadStream(ruta).on('error', (err) => {
+    console.error('[entrega] error al leer ' + entrega.ruta + ': ' + err.message);
+    res.destroy(err);
+  }).pipe(res);
 }
 
 // ---------- rutas de API ----------
@@ -304,8 +462,28 @@ const server = createServer(async (req, res) => {
       await handleWebhook(req, res);
       return;
     }
+    if (pathname === '/api/compra') {
+      await handleEstadoCompra(req, res, url);
+      return;
+    }
+    if (pathname === '/api/descarga') {
+      await handleDescarga(req, res, url);
+      return;
+    }
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       sendJson(res, 404, { error: 'Ruta de API no encontrada.' });
+      return;
+    }
+
+    // Las descargas solo salen por /api/descarga con la firma de una compra pagada.
+    if (pathname === '/dist' || pathname.startsWith('/dist/')) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('404 — no encontrado');
+      return;
+    }
+
+    // Nunca se sirven ficheros ocultos: .env (claves de Stripe), .git, etc.
+    if (pathname.split('/').some((trozo) => trozo.startsWith('.'))) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('404 — no encontrado');
       return;
     }
 
@@ -326,6 +504,7 @@ const server = createServer(async (req, res) => {
       'Content-Type': MIME[extname(target).toLowerCase()] || 'application/octet-stream',
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': pathname === '/landing/gracias.html' ? 'no-referrer' : 'strict-origin-when-cross-origin',
     });
     res.end(body);
   } catch {

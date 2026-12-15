@@ -25,6 +25,7 @@ html {
 
 body {
   margin: 0;
+  overflow-x: clip;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   background-color: var(--fondo);
   background-image:
@@ -116,6 +117,7 @@ body {
 .hero {
   position: relative;
   isolation: isolate;
+  overflow: hidden;
   max-width: 1180px;
   margin: 0 auto;
   padding: 84px 24px 64px;
@@ -786,6 +788,25 @@ body {
   height: 16px;
   color: var(--acento);
   opacity: .8;
+}
+
+.footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin-top: 12px;
+}
+
+.footer-legal a {
+  color: var(--texto-tenue);
+  text-decoration: none;
+}
+
+.footer-legal a:hover,
+.footer-legal a:focus-visible {
+  color: var(--acento);
+  text-decoration: underline;
 }
 
 /* =========================================================
