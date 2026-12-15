@@ -20,6 +20,7 @@ desktop.ini
 # Secretos y configuración local
 .env
 *.local
+pagos.log
 
 # Copia generada de la web para el empaquetado de Windows
 windows/www/

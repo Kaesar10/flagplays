@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gracias por tu compra — FlagPlays</title>
+  <meta name="description" content="Tu compra de FlagPlays se ha completado. Descarga la app para Windows y para Android.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0e1f14">
+  <link rel="stylesheet" href="landing.css">
+  <style>
+    /* ---------- Página de gracias ---------- */
+
+    .gracias {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 64px 24px 72px;
+      text-align: center;
+    }
+
+    .sello {
+      width: 88px;
+      height: 88px;
+      margin: 0 auto 18px;
+      display: grid;
+      place-items: center;
+      color: var(--acento);
+      background: radial-gradient(closest-side, rgba(158, 240, 26, .18), transparent 78%);
+    }
+
+    .sello svg {
+      display: block;
+      width: 64px;
+      height: 64px;
+      filter: drop-shadow(0 0 26px rgba(158, 240, 26, .45));
+    }
+
+    .gracias h1 {
+      margin: 0 0 16px;
+      font-size: clamp(1.9rem, 4.2vw, 2.8rem);
+      line-height: 1.1;
+      letter-spacing: -.015em;
+    }
+
+    .gracias-intro {
+      max-width: 620px;
+      margin: 0 auto 46px;
+      color: var(--texto-tenue);
+      font-size: 1.08rem;
+    }
+
+    .gracias h2 {
+      margin: 0 0 30px;
+      font-size: clamp(1.3rem, 2.6vw, 1.6rem);
+    }
+
+    /* Las tarjetas reutilizan .grid figure de landing.css; aquí sólo
+       lo que hace falta para que el botón quepa dentro. */
+    .descarga {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .descarga figcaption {
+      padding-bottom: 6px;
+    }
+
+    .descarga-accion {
+      margin: 10px 16px 18px;
+      text-align: center;
+    }
+
+    .descarga-nota {
+      margin: 0 16px 16px;
+      font-size: .82rem;
+      color: var(--texto-tenue);
+    }
+
+    .descarga-alt {
+      margin: 26px auto 0;
+      max-width: 620px;
+      font-size: .92rem;
+      color: var(--texto-tenue);
+    }
+
+    .descarga-alt a {
+      color: var(--acento);
+    }
+
+    .pasos {
+      max-width: 620px;
+      margin: 46px auto 34px;
+      padding: 0;
+      list-style: none;
+      counter-reset: paso;
+      text-align: left;
+      color: var(--texto-tenue);
+      font-size: .95rem;
+    }
+
+    .pasos li {
+      position: relative;
+      counter-increment: paso;
+      padding: 12px 0 12px 38px;
+      border-bottom: 1px solid var(--borde);
+    }
+
+    .pasos li:last-child {
+      border-bottom: 0;
+    }
+
+    .pasos li::before {
+      content: counter(paso);
+      position: absolute;
+      left: 0;
+      top: 11px;
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      font-size: .78rem;
+      font-weight: 800;
+      color: var(--acento);
+      background: rgba(158, 240, 26, .10);
+      border: 1px solid rgba(158, 240, 26, .28);
+    }
+
+    .pasos strong {
+      color: var(--texto);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      @keyframes sello-entra {
+        from { opacity: 0; transform: scale(.82); }
+        to   { opacity: 1; transform: none; }
+      }
+
+      @keyframes sello-tick {
+        to { stroke-dashoffset: 0; }
+      }
+
+      .sello {
+        animation: sello-entra .6s var(--curva) both;
+      }
+
+      /* El tick se dibuja una sola vez, después del sello. */
+      .sello-tick {
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        animation: sello-tick .5s var(--curva) .32s forwards;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .gracias {
+        padding: 48px 16px 56px;
+      }
+
+      .pasos {
+        margin-top: 34px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <span class="logo">
+      <img class="logo-icono" src="logo.svg" alt="" width="30" height="30" decoding="async">
+      Flag<span>Plays</span>
+    </span>
+    <nav class="nav">
+      <a href="index.html#demo">Demo</a>
+      <a href="index.html#caracteristicas">Características</a>
+      <a href="index.html#precios">Precios</a>
+      <a href="index.html#faq">FAQ</a>
+    </nav>
+  </header>
+
+  <main class="gracias">
+    <div class="sello" aria-hidden="true">
+      <svg viewBox="0 0 64 64" fill="none" focusable="false">
+        <circle cx="32" cy="32" r="29" stroke="currentColor" stroke-width="3" opacity=".35"/>
+        <path class="sello-tick" pathLength="1" d="M18 33l9.5 9.5L46 23" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <p class="etiqueta">Pago completado</p>
+    <h1>Gracias. Ya tienes tu licencia</h1>
+    <p class="gracias-intro">
+      Tu compra se ha completado correctamente. Ya puedes descargar FlagPlays para Windows
+      o para Android. La licencia es de por vida: no hay suscripción ni cuota mensual.
+    </p>
+
+    <section aria-labelledby="titulo-descargas">
+      <h2 id="titulo-descargas">Descarga tu app</h2>
+
+      <div class="grid">
+        <figure class="descarga reveal">
+          <figcaption>
+            <span class="icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
+                <path d="M4 6.2l7.1-1v6.6H4z"/>
+                <path d="M12.3 5l7.7-1.1v7.9h-7.7z"/>
+                <path d="M4 13h7.1v6.8L4 18.7z"/>
+                <path d="M12.3 13h7.7v8l-7.7-1.1z"/>
+              </svg>
+            </span>
+            <span class="fig-texto">
+              <strong>Windows 10 u 11</strong><br>
+              Instalador 1.1.0 · 2,5 MB · no pide administrador
+            </span>
+          </figcaption>
+          <a class="btn btn-primario descarga-accion" href="../dist/Instalador-FlagPlays-1.1.0.exe" download="Instalador-FlagPlays-1.1.0.exe">
+            Descargar instalador (.exe)
+          </a>
+          <p class="descarga-nota">Doble clic al instalador y sigue el asistente. Queda en el menú Inicio como «FlagPlays».</p>
+        </figure>
+
+        <figure class="descarga reveal">
+          <figcaption>
+            <span class="icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <path d="M7 10.5h10v7.2a1.3 1.3 0 0 1-1.3 1.3H8.3A1.3 1.3 0 0 1 7 17.7z"/>
+                <path d="M7 10.5a5 5 0 0 1 10 0"/>
+                <path d="M9.4 6.4L8.3 4.4M14.6 6.4l1.1-2"/>
+                <path d="M10.3 13.4h.01M13.7 13.4h.01"/>
+              </svg>
+            </span>
+            <span class="fig-texto">
+              <strong>Móvil o tablet Android</strong><br>
+              APK · 0,4 MB · funciona sin conexión
+            </span>
+          </figcaption>
+          <a class="btn btn-primario descarga-accion" href="../dist/FlagPlays.apk" download="FlagPlays.apk">
+            Descargar APK
+          </a>
+          <p class="descarga-nota">Pasa el APK al teléfono, ábrelo y acepta «instalar apps desconocidas» para esa aplicación.</p>
+        </figure>
+      </div>
+
+      <p class="descarga-alt">
+        ¿Prefieres no instalar nada? Baja la carpeta portable para Windows:
+        <a href="../dist/FlagPlays-Windows-x64.zip" download="FlagPlays-Windows-x64.zip">FlagPlays-Windows-x64.zip</a>
+        (0,7 MB).
+      </p>
+    </section>
+
+    <ol class="pasos">
+      <li><strong>Descarga</strong> la app de tu aparato. Es la misma en Windows, Android y navegador.</li>
+      <li><strong>Instálala.</strong> No hace falta crear ninguna cuenta.</li>
+      <li><strong>Tus jugadas se guardan en tu dispositivo.</strong> Nada sale de tu equipo.</li>
+    </ol>
+
+    <p>
+      <a class="btn btn-secundario" href="index.html">Volver a la web</a>
+    </p>
+  </main>
+
+  <footer class="footer">
+    <p>
+      <img class="footer-icono" src="logo.svg" alt="" width="18" height="18" decoding="async">
+      © 2026 FlagPlays
+    </p>
+  </footer>
+
+  <script>
+    // Entrada suave de las tarjetas: sólo si el navegador puede y el
+    // usuario no ha pedido reducir movimiento. Si esto falla, todo se ve.
+    (function () {
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+      if (reduce.matches || !('IntersectionObserver' in window)) return;
+
+      document.documentElement.classList.add('js');
+
+      var observador = new IntersectionObserver(function (entradas) {
+        entradas.forEach(function (entrada) {
+          if (!entrada.isIntersecting) return;
+          entrada.target.classList.add('visible');
+          observador.unobserve(entrada.target);
+        });
+      }, { threshold: 0.12 });
+
+      document.querySelectorAll('.reveal').forEach(function (elemento) {
+        observador.observe(elemento);
+      });
+
+      reduce.addEventListener('change', function (evento) {
+        if (!evento.matches) return;
+        observador.disconnect();
+        document.querySelectorAll('.reveal').forEach(function (elemento) {
+          elemento.classList.add('visible');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

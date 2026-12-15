@@ -1,24 +1,34 @@
 // Servidor estático + API de pago para FlagPlays. Sin dependencias.
-// Uso: node server.mjs [puerto]
+// Uso: npm start  (ejecuta: node --env-file-if-exists=.env server.mjs)
+//      node --env-file-if-exists=.env server.mjs [puerto]
+//
+// La configuración se lee del fichero .env de la raíz (ignorado por git; ver .env.example).
+// Node >= 22.9 admite --env-file-if-exists=.env (arranca aunque no exista el fichero).
 //
 // Variables de entorno:
 //   STRIPE_SECRET_KEY      Clave secreta de Stripe (sk_test_... en pruebas, sk_live_... en producción).
-//   STRIPE_PRICE_ID        Price (price_...) por defecto si POST /api/checkout no recibe priceId.
+//   STRIPE_PRICE_ID        Price (price_...) real que se cobra. Lo decide el servidor, no el cliente.
 //   STRIPE_WEBHOOK_SECRET  Secreto whsec_... para verificar la cabecera stripe-signature.
-//   BASE_URL               Origen para success_url/cancel_url (por defecto http://127.0.0.1:5173).
+//   BASE_URL               Origen público, sin barra final (por defecto http://127.0.0.1:5173).
+//                          success_url = BASE_URL + /landing/gracias.html
+//                          cancel_url  = BASE_URL + /landing/
 //
 // Rutas:
 //   GET  *             Estáticos (index.html raíz, landing/, assets/, styles/...).
-//   POST /api/checkout { priceId? }  ->  200 { url } | 400 { error } | 502 { error }
-//   POST /api/webhook  Webhook de Stripe con firma obligatoria -> 200 { received: true } | 400 { error }
+//   POST /api/checkout  ->  200 { url } | 400 { error } | 502 { error } | 503 { error }
+//   POST /api/webhook  Webhook de Stripe. Verifica stripe-signature si hay STRIPE_WEBHOOK_SECRET;
+//                      si la variable está vacía, avisa y procesa SIN verificar (solo pruebas locales).
+//                      -> 200 { received: true } | 400 { error }
+//   Cada checkout.session.completed se registra en consola y se añade a pagos.log (raíz del proyecto).
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { appendFile, readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
-const PORT = Number(process.argv[2] || process.env.PORT || 5173);
+const PORT = Number(process.env.PORT || process.argv[2] || 5173);
+const HOST = process.env.HOST || '0.0.0.0';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -89,8 +99,8 @@ async function createCheckoutSession({ priceId, baseUrl }) {
   params.set('mode', 'payment');
   params.set('line_items[0][price]', priceId);
   params.set('line_items[0][quantity]', '1');
-  params.set('success_url', baseUrl + '/landing/index.html?estado=exito');
-  params.set('cancel_url', baseUrl + '/landing/index.html?estado=cancelado');
+  params.set('success_url', baseUrl + '/landing/gracias.html');
+  params.set('cancel_url', baseUrl + '/landing/');
 
   const response = await fetch(STRIPE_API + '/checkout/sessions', {
     method: 'POST',
@@ -153,9 +163,10 @@ async function handleCheckout(req, res) {
     return sendJson(res, 400, { error: err.message });
   }
 
-  const priceId = (body && body.priceId) || process.env.STRIPE_PRICE_ID;
+  // El precio lo decide el servidor: se ignora cualquier priceId que mande el cliente.
+  const priceId = process.env.STRIPE_PRICE_ID;
   if (!priceId) {
-    return sendJson(res, 400, { error: 'Falta priceId en el body (o define STRIPE_PRICE_ID).' });
+    return sendJson(res, 400, { error: 'Falta configurar STRIPE_PRICE_ID en el entorno.' });
   }
 
   try {
@@ -166,9 +177,33 @@ async function handleCheckout(req, res) {
     return sendJson(res, 200, { url: session.url });
   } catch (err) {
     if (err && err.code === 'NO_KEY') {
-      return sendJson(res, 400, { error: err.message });
+      return sendJson(res, 503, { error: 'Pago no configurado (STRIPE_SECRET_KEY)' });
     }
     return sendJson(res, 502, { error: (err && err.message) || 'Error al crear la sesión de pago.' });
+  }
+}
+
+// Registra un pago en consola y lo añade a pagos.log (una línea por pago, separada por tabuladores).
+async function registrarPago(session, email) {
+  const importe = session.amount_total ?? 'n/d';
+  const moneda = session.currency || 'n/d';
+  const estado = session.payment_status || 'n/d';
+  console.log(
+    `[stripe] PAGO sesión=${session.id || 'n/d'} email=${email} importe=${importe} ${moneda} estado=${estado}`
+  );
+  const linea = [new Date().toISOString(), session.id || 'n/d', email, importe, moneda, estado].join('\t') + '\n';
+  try {
+    const ruta = join(ROOT, 'pagos.log');
+    let existe = true;
+    try {
+      await stat(ruta);
+    } catch {
+      existe = false;
+    }
+    const cabecera = existe ? '' : ['fecha', 'sesion', 'email', 'importe_centimos', 'moneda', 'estado'].join('\t') + '\n';
+    await appendFile(ruta, cabecera + linea, 'utf8');
+  } catch (err) {
+    console.error('[stripe] no se pudo escribir pagos.log: ' + err.message);
   }
 }
 
@@ -177,9 +212,15 @@ async function handleWebhook(req, res) {
     return sendJson(res, 405, { error: 'Método no permitido: usa POST.' });
   }
 
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!secret) {
-    return sendJson(res, 400, { error: 'Webhook no configurado: falta STRIPE_WEBHOOK_SECRET.' });
+  const secret = (process.env.STRIPE_WEBHOOK_SECRET || '').trim();
+  // Solo se verifica si hay un secreto de firma de verdad (whsec_...).
+  const verificando = secret.startsWith('whsec_');
+  if (!verificando) {
+    console.warn(
+      secret
+        ? '[stripe] STRIPE_WEBHOOK_SECRET no empieza por whsec_: webhook SIN verificar firma. Revisa el valor.'
+        : '[stripe] STRIPE_WEBHOOK_SECRET vacío: webhook SIN verificar firma. No usar así en producción.'
+    );
   }
 
   let raw;
@@ -190,7 +231,7 @@ async function handleWebhook(req, res) {
   }
   const payload = raw.toString('utf8');
 
-  if (!verifySignature(payload, req.headers['stripe-signature'], secret)) {
+  if (verificando && !verifySignature(payload, req.headers['stripe-signature'], secret)) {
     return sendJson(res, 400, { error: 'Firma de Stripe no válida.' });
   }
 
@@ -205,7 +246,7 @@ async function handleWebhook(req, res) {
     const session = (event.data && event.data.object) || {};
     const email =
       (session.customer_details && session.customer_details.email) || session.customer_email || 'n/d';
-    console.log('[stripe] checkout.session.completed sesión=' + session.id + ' email=' + email);
+    await registrarPago(session, email);
   } else {
     console.log('[stripe] evento recibido: ' + ((event && event.type) || 'desconocido'));
   }
@@ -257,6 +298,13 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`FlagPlays en http://127.0.0.1:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`FlagPlays escuchando en http://${HOST}:${PORT}`);
+  const ok = (v) => (v ? 'sí' : 'NO');
+  console.log(
+    `Stripe: STRIPE_SECRET_KEY=${ok(process.env.STRIPE_SECRET_KEY)} ` +
+      `STRIPE_PRICE_ID=${ok(process.env.STRIPE_PRICE_ID)} ` +
+      `STRIPE_WEBHOOK_SECRET=${ok(process.env.STRIPE_WEBHOOK_SECRET)} ` +
+      `BASE_URL=${process.env.BASE_URL || '(por defecto http://127.0.0.1:5173)'}`
+  );
 });

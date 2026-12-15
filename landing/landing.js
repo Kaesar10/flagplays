@@ -96,7 +96,7 @@ btnComprar?.addEventListener('click', async () => {
     const respuesta = await fetch('/api/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ priceId: 'price_flagplays_lifetime' }),
+      body: JSON.stringify({}),
     });
     const datos = await respuesta.json().catch(() => ({ error: 'Respuesta no válida del servidor.' }));
     if (respuesta.ok && datos.url) {

@@ -1,0 +1,21 @@
+# Blueprint de Render para FlagPlays (free tier, Node, sin dependencias).
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: flagplays
+    runtime: node
+    plan: free
+    region: frankfurt
+    # Node >= 22.9 es obligatorio para --env-file-if-exists=.env
+    nodeVersion: "22.9.0"
+    buildCommand: "echo 'sin build: proyecto sin dependencias'"
+    startCommand: node --env-file-if-exists=.env server.mjs
+    envVars:
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_PRICE_ID
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: BASE_URL
+        sync: false

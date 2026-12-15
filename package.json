@@ -5,8 +5,8 @@
   "description": "Pizarra y libreta de jugadas de flag football",
   "type": "module",
   "scripts": {
-    "start": "node server.mjs",
-    "dev": "node server.mjs",
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "dev": "node --env-file-if-exists=.env server.mjs",
     "test": "node tests/run.mjs"
   }
 }
