@@ -487,6 +487,12 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    // pagos.log contiene correos de clientes y datos de compras: solo para el registro interno.
+    if (pathname === '/pagos.log' || pathname.toLowerCase().endsWith('.log')) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('404 — no encontrado');
+      return;
+    }
+
     let staticPath = pathname;
     if (staticPath.endsWith('/')) staticPath += 'index.html';
     const target = normalize(join(ROOT, staticPath));
