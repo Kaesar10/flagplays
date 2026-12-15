@@ -16,17 +16,49 @@
 // Rutas:
 //   GET  *             Estáticos (index.html raíz, landing/, assets/, styles/...).
 //   POST /api/checkout  ->  200 { url } | 400 { error } | 502 { error } | 503 { error }
-//   POST /api/webhook  Webhook de Stripe. Verifica stripe-signature si hay STRIPE_WEBHOOK_SECRET;
-//                      si la variable está vacía, avisa y procesa SIN verificar (solo pruebas locales).
+//   POST /api/webhook  Webhook de Stripe. Verifica SIEMPRE stripe-signature con STRIPE_WEBHOOK_SECRET
+//                      (HMAC-SHA256 de timestamp + "." + payload). Si falta el secreto o no empieza
+//                      por whsec_, NO se procesa el evento: se responde 400. Nunca se marca un pago
+//                      sin firma verificada.
 //                      -> 200 { received: true } | 400 { error }
 //   Cada checkout.session.completed se registra en consola y se añade a pagos.log (raíz del proyecto).
+//
+// El .env de la raíz se carga al arrancar desde este mismo fichero (cargarEnvLocal), así que
+// `node server.mjs` a secas ya lee las variables. Las variables ya definidas en el entorno real
+// (panel de Render, shell) tienen prioridad y no se sobrescriben.
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { appendFile, readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
+
+// Cargador mínimo de .env (sin dependencias). Solo rellena lo que falte: lo que ya venga del
+// entorno real manda. Si no hay .env (Render), no hace nada y devuelve false.
+function cargarEnvLocal() {
+  let texto;
+  try {
+    texto = readFileSync(join(ROOT, '.env'), 'utf8');
+  } catch {
+    return false;
+  }
+  for (const linea of texto.split(/\r?\n/)) {
+    const limpia = linea.trim();
+    if (!limpia || limpia.startsWith('#')) continue;
+    const m = limpia.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+    if (!m) continue;
+    let valor = m[2].trim();
+    if (valor.length >= 2 && ((valor.startsWith('"') && valor.endsWith('"')) || (valor.startsWith("'") && valor.endsWith("'")))) {
+      valor = valor.slice(1, -1);
+    }
+    if (process.env[m[1]] === undefined) process.env[m[1]] = valor;
+  }
+  return true;
+}
+
+const ENV_LOCAL = cargarEnvLocal();
 const PORT = Number(process.env.PORT || process.argv[2] || 5173);
 const HOST = process.env.HOST || '0.0.0.0';
 
@@ -213,14 +245,16 @@ async function handleWebhook(req, res) {
   }
 
   const secret = (process.env.STRIPE_WEBHOOK_SECRET || '').trim();
-  // Solo se verifica si hay un secreto de firma de verdad (whsec_...).
-  const verificando = secret.startsWith('whsec_');
-  if (!verificando) {
+  // Sin secreto válido no se procesa nada: fail closed. Un pago nunca se marca sin firma verificada.
+  if (!secret.startsWith('whsec_')) {
     console.warn(
       secret
-        ? '[stripe] STRIPE_WEBHOOK_SECRET no empieza por whsec_: webhook SIN verificar firma. Revisa el valor.'
-        : '[stripe] STRIPE_WEBHOOK_SECRET vacío: webhook SIN verificar firma. No usar así en producción.'
+        ? '[stripe] webhook RECHAZADO: STRIPE_WEBHOOK_SECRET no empieza por whsec_. Evento no procesado.'
+        : '[stripe] webhook RECHAZADO: falta STRIPE_WEBHOOK_SECRET. Evento no procesado.'
     );
+    return sendJson(res, 400, {
+      error: 'Webhook no configurado: falta STRIPE_WEBHOOK_SECRET. No se procesa ningún evento sin verificar la firma.',
+    });
   }
 
   let raw;
@@ -231,7 +265,8 @@ async function handleWebhook(req, res) {
   }
   const payload = raw.toString('utf8');
 
-  if (verificando && !verifySignature(payload, req.headers['stripe-signature'], secret)) {
+  if (!verifySignature(payload, req.headers['stripe-signature'], secret)) {
+    console.warn('[stripe] webhook RECHAZADO: firma stripe-signature ausente o no válida. Evento no procesado.');
     return sendJson(res, 400, { error: 'Firma de Stripe no válida.' });
   }
 
