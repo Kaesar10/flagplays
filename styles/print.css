@@ -34,7 +34,8 @@
   position: relative;
   width: var(--pr-page-w, 210mm);
   height: var(--pr-page-h, 297mm);
-  padding: 8mm;
+  /* La página-muñequera va a sangre: --pr-page-pad:0mm la pone el generador. */
+  padding: var(--pr-page-pad, 8mm);
   overflow: hidden;
   color: var(--pr-ink);
   background: var(--pr-paper);

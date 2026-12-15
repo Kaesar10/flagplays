@@ -354,6 +354,11 @@ const EN = {
   'Omitir esta imagen': 'Skip this image',
   'Usar el borde tal cual': 'Use the edge as is',
   'Ajustar el campo de la foto': 'Adjust the field in the photo',
+  'Guardar PDF': 'Save PDF',
+  'Imprimir…': 'Print…',
+  'Tamaño de la muñequera': 'Wristband size',
+  'Imprimir / Guardar PDF': 'Print / save PDF',
+  'La página medirá': 'The page will measure',
 };
 
 
@@ -370,6 +375,10 @@ const RULES = [
   [/^(\d+) de (\d+) marcadas$/, (m) => `${m[1]} of ${m[2]} selected`],
   [/^(\d+) jugada(?:s)? · guardado local$/, (m) => `${m[1]} ${Number(m[1]) === 1 ? 'play' : 'plays'} · saved locally`],
   [/^(\d+) jugadas$/, (m) => `${m[1]} plays`],
+  [/^La página medirá (.+)$/, (m) => `The page will measure ${m[1]}`],
+  [/^Una muñequera por página · (.+)$/, (m) => `One wristband per page · ${m[1]}`],
+  [/^Tamaño de la muñequera · (.+)$/, (m) => `Wristband size · ${m[1]}`],
+  [/^(\d+) por hoja · (.+)$/, (m) => `${m[1]} per sheet · ${m[2]}`],
   [/^Formación de (.+) (\d+v\d+)$/, (m) => `${EN[m[1]] || m[1]} formation ${m[2]}`],
 ];
 

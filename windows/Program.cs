@@ -702,6 +702,10 @@ namespace FlagPlays
                 {
                     HandlePrint();
                 }
+                else if (type == "printPdf")
+                {
+                    HandlePrintPdf(message);
+                }
                 else if (type == "copyText")
                 {
                     HandleCopyText(message);
@@ -748,6 +752,63 @@ namespace FlagPlays
             File.WriteAllBytes(path, data);
             Log.Info("fichero guardado: " + path + " (" + data.Length + " bytes)");
             SendSaved(path);
+        }
+
+        /// <summary>
+        /// Guarda la página actual como PDF con el tamaño exacto pedido (mm).
+        /// Se usa para que una muñequera de 12 × 7 cm salga en una página de
+        /// 12 × 7 cm y no en un folio.
+        /// </summary>
+        private async void HandlePrintPdf(Dictionary<string, object> message)
+        {
+            if (_web == null || _web.CoreWebView2 == null)
+            {
+                SendError("La vista web todavía no está lista.");
+                return;
+            }
+            try
+            {
+                double widthMm = GetDouble(message, "widthMm", 210);
+                double heightMm = GetDouble(message, "heightMm", 297);
+                string filename = GetString(message, "filename");
+                if (widthMm < 20 || heightMm < 20 || widthMm > 1500 || heightMm > 1500)
+                {
+                    SendError("El tamaño de página del PDF no es válido.");
+                    return;
+                }
+                CoreWebView2PrintSettings settings = _web.CoreWebView2.Environment.CreatePrintSettings();
+                settings.PageWidth = widthMm / 25.4;
+                settings.PageHeight = heightMm / 25.4;
+                settings.MarginTop = 0;
+                settings.MarginBottom = 0;
+                settings.MarginLeft = 0;
+                settings.MarginRight = 0;
+                settings.ShouldPrintBackgrounds = true;
+                settings.ShouldPrintHeaderAndFooter = false;
+                settings.Orientation = widthMm > heightMm
+                    ? CoreWebView2PrintOrientation.Landscape
+                    : CoreWebView2PrintOrientation.Portrait;
+
+                string safeName = MakeSafeFileName(filename, "application/pdf");
+                string directory = AppPaths.DownloadsDirectory;
+                Directory.CreateDirectory(directory);
+                string path = MakeUniquePath(directory, safeName);
+                bool ok = await _web.CoreWebView2.PrintToPdfAsync(path, settings);
+                if (ok)
+                {
+                    Log.Info("PDF guardado: " + path + " (" + widthMm + "x" + heightMm + " mm)");
+                    SendSaved(path);
+                }
+                else
+                {
+                    SendError("No se pudo crear el PDF.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("printPdf: " + ex.Message);
+                SendError("No se pudo guardar el PDF: " + ex.Message);
+            }
         }
 
         private void HandlePrint()
@@ -1116,6 +1177,22 @@ namespace FlagPlays
             catch (Exception)
             {
                 return 0;
+            }
+        }
+
+        private static double GetDouble(Dictionary<string, object> message, string key, double fallback)
+        {
+            if (message == null || !message.ContainsKey(key) || message[key] == null)
+            {
+                return fallback;
+            }
+            try
+            {
+                return Convert.ToDouble(message[key], System.Globalization.CultureInfo.InvariantCulture);
+            }
+            catch (Exception)
+            {
+                return fallback;
             }
         }
 

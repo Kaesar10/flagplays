@@ -163,9 +163,14 @@ export function installNativePrint() {
     const root = document.getElementById('print-root');
     const sheet = root && root.innerHTML.trim() ? root.innerHTML : document.body.innerHTML;
     const css = await collectStyles();
+    // La regla @page la inyecta print.js en el documento (tamaño de página
+    // elegido): hay que llevarla también al HTML que se manda a imprimir.
+    const pageCssEl = typeof document !== 'undefined' ? document.getElementById('pr-page-style') : null;
+    const pageCss = pageCssEl ? pageCssEl.textContent || '' : '';
     const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <style>${css}</style>
+      <style>${pageCss}</style>
       <style>html,body{background:#fff;margin:0;padding:0}#print-root{display:block !important}
       .pr-page{margin:0 auto;box-shadow:none}</style>
       </head><body><div id="print-root">${sheet}</div></body></html>`;
@@ -173,6 +178,50 @@ export function installNativePrint() {
     return true;
   };
   return true;
+}
+
+// ---------------------------------------------------------------------------
+// Guardar PDF con el tamaño exacto de la página (app de Windows / WebView2)
+// ---------------------------------------------------------------------------
+
+/** ¿Se puede generar el PDF directamente con su tamaño exacto? */
+export function canPrintPdf() {
+  return !!winBridge();
+}
+
+/**
+ * Pide a la app de Windows que guarde la página actual como PDF con las
+ * medidas dadas (mm). Resuelve true cuando el fichero se ha guardado.
+ * @param {{widthMm:number, heightMm:number, filename?:string}} opts
+ * @returns {Promise<boolean>}
+ */
+export function printPdfNative({ widthMm, heightMm, filename } = {}) {
+  const win = winBridge();
+  if (!win) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let hecho = false;
+    const terminar = (ok) => {
+      if (hecho) return;
+      hecho = true;
+      clearTimeout(temporizador);
+      win.removeEventListener('message', alRecibir);
+      resolve(ok);
+    };
+    const alRecibir = (ev) => {
+      const m = ev && ev.data;
+      if (!m || typeof m !== 'object') return;
+      if (m.type === 'saved') terminar(true);
+      else if (m.type === 'error') terminar(false);
+    };
+    const temporizador = setTimeout(() => terminar(false), 30000);
+    win.addEventListener('message', alRecibir);
+    win.postMessage({
+      type: 'printPdf',
+      widthMm: Number(widthMm) || 210,
+      heightMm: Number(heightMm) || 297,
+      filename: String(filename || 'FlagPlays.pdf'),
+    });
+  });
 }
 
 /**

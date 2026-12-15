@@ -145,11 +145,31 @@ function normalizePlays(input) {
   return arr.filter((p) => p && typeof p === 'object');
 }
 
-/** Paper de las opciones: 'A4' | 'Letter' (acepta también 'Carta'). */
+/**
+ * Papel de las opciones: 'A4' | 'Letter' (acepta también 'Carta') | 'card'
+ * (la página mide exactamente lo que la muñequera, para guardarla en PDF o
+ * imprimirla a su tamaño).
+ */
 function paperOf(opts) {
   const raw = String((opts && opts.paper) || 'A4').trim();
   if (/letter|carta/i.test(raw)) return PAPERS.Letter;
+  if (/^(card|wrist|wristband|munequera|muñequera|page)$/i.test(raw)) {
+    const c = cardSize(opts);
+    return {
+      key: 'card',
+      label: 'Muñequera',
+      w: c.wMM,
+      h: c.hMM,
+      css: `${c.wMM}mm ${c.hMM}mm`,
+      margin: 0,
+    };
+  }
   return PAPERS.A4;
+}
+
+/** Margen físico de @page según el papel (la página-muñequera va a sangre). */
+function pageMarginMm(paper) {
+  return paper && typeof paper.margin === 'number' ? paper.margin : PAGE_MARGIN_MM;
 }
 
 /** Tamaño físico de la tarjeta de muñequera: {wMM, hMM}. */
@@ -197,15 +217,19 @@ export function wristbandLayout(opts = {}) {
   const paper = paperOf(opts);
   const card = cardSize(opts);
   const per = playsPerCardOf(opts);
-  const contentW = paper.w - PAGE_MARGIN_MM * 2;
-  const contentH = paper.h - PAGE_MARGIN_MM * 2;
+  const margin = pageMarginMm(paper);
+  const contentW = paper.w - margin * 2;
+  const contentH = paper.h - margin * 2;
+
+  // Página = muñequera: una sola tarjeta por página y a su tamaño real.
+  const esPaginaMuñequera = paper.key === 'card';
 
   // Columnas y filas: si el usuario las fija, mandan ellas y la celda se encoge
   // hasta caber. Si van a 0 (automático), se usa la rejilla que quepa entera.
   const fitCols = Math.max(1, Math.floor((contentW + 0.05) / card.wMM));
   const fitRows = Math.max(1, Math.floor((contentH + 0.05) / card.hMM));
-  const askedCols = clampInt(opts.cols, 0, 12, 0);
-  const askedRows = clampInt(opts.rows, 0, 12, 0);
+  const askedCols = esPaginaMuñequera ? 1 : clampInt(opts.cols, 0, 12, 0);
+  const askedRows = esPaginaMuñequera ? 1 : clampInt(opts.rows, 0, 12, 0);
   const cols = askedCols > 0 ? askedCols : fitCols;
   const rows = askedRows > 0 ? askedRows : fitRows;
 
@@ -438,14 +462,11 @@ function diagramHTML(play, className, width = 150, height = 110, extra = {}) {
 // ---------------------------------------------------------------------------
 
 function pageShell(paper, extraClass, innerHTML, extraStyle = '') {
-  const cls = [
-    'pr-page',
-    paper.key === 'Letter' ? 'pr-page--letter' : 'pr-page--a4',
-    extraClass || '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const style = `--pr-page-w:${mm(paper.w)};--pr-page-h:${mm(paper.h)};${extraStyle || ''}`;
+  const pageClass =
+    paper.key === 'Letter' ? 'pr-page--letter' : paper.key === 'card' ? 'pr-page--card' : 'pr-page--a4';
+  const cls = ['pr-page', pageClass, extraClass || ''].filter(Boolean).join(' ');
+  const pad = paper.key === 'card' ? '--pr-page-pad:0mm;' : '';
+  const style = `--pr-page-w:${mm(paper.w)};--pr-page-h:${mm(paper.h)};${pad}${extraStyle || ''}`;
   return `<section class="${cls}" style="${style}" data-paper="${paper.key}">${innerHTML}</section>`;
 }
 
@@ -476,7 +497,7 @@ export function renderWristbandSheet(plays, opts = {}) {
   const showName = optBool(o, ['showName'], true);
   const showDiagram = optBool(o, ['showDiagram'], true);
   const showNotes = optBool(o, ['showNotes'], false);
-  const cutLines = optBool(o, ['cutLines'], true);
+  const cutLines = optBool(o, ['cutLines'], true) && paper.key !== 'card';
   const showDefense = optBool(o, ['showDefense'], true);
   const startNumber = Math.round(num(o.startNumber, 1));
 
@@ -602,7 +623,7 @@ export function renderCallSheet(playbook, opts = {}) {
   const bookName = String(o.bookName || o.title || book.name || 'Mi libreta');
   const team = String(o.team || book.team || '');
   const dateStr = formatDate(o.date);
-  const contentH = paper.h - PAGE_MARGIN_MM * 2;
+  const contentH = paper.h - pageMarginMm(paper) * 2;
 
   if (!list.length) {
     return pageShell(
@@ -834,8 +855,8 @@ export function renderPlayGridSheet(plays, opts = {}) {
   const cols = clampInt(o.cols, 1, 4, 2);
   const rows = clampInt(o.rows, 1, 5, 2);
   const perPage = cols * rows;
-  const contentW = paper.w - PAGE_MARGIN_MM * 2;
-  const contentH = paper.h - PAGE_MARGIN_MM * 2;
+  const contentW = paper.w - pageMarginMm(paper) * 2;
+  const contentH = paper.h - pageMarginMm(paper) * 2;
   const cellW = contentW / cols;
   const cellH = contentH / rows;
   const cellCut = cutLines ? ' pr-cut' : '';
@@ -979,6 +1000,25 @@ function ensureStylesheets() {
  * @param {{paper?: 'A4'|'Letter'|string, margin?: number}} [opts]
  * @returns {HTMLStyleElement|null}
  */
+/** Medidas (mm) de la página resultante: A4, Carta o la propia muñequera. */
+export function pageSizeOf(opts = {}) {
+  const p = paperOf(opts);
+  return { key: p.key, w: p.w, h: p.h, margin: pageMarginMm(p) };
+}
+
+export function pageCssText(opts = {}) {
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const paper = paperOf(o);
+  const margin = o.margin !== undefined ? clamp(num(o.margin, 0), 0, 20) : pageMarginMm(paper);
+  const pageHeight = `calc(var(--pr-page-h) - ${round2(margin * 2 + 0.2)}mm)`;
+  return `@page { size: ${paper.css}; margin: ${round2(margin)}mm; }
+@media print {
+  /* La hoja ocupa el área útil exacta (@page se come los márgenes): así la
+     vista previa y el papel coinciden al milímetro. */
+  #print-root .pr-page { height: ${pageHeight}; }
+}`;
+}
+
 export function installPrintStyles(opts = {}) {
   if (typeof document === 'undefined' || !document.head) return null;
   const o = opts && typeof opts === 'object' ? opts : {};
@@ -992,14 +1032,7 @@ export function installPrintStyles(opts = {}) {
     tag.id = STYLE_ID;
     document.head.appendChild(tag);
   }
-  const margin = clamp(num(o.margin, PAGE_MARGIN_MM), 4, 20);
-  const pageHeight = `calc(var(--pr-page-h) - ${round2(margin * 2 + 0.2)}mm)`;
-  tag.textContent = `@page { size: ${paper.css}; margin: ${round2(margin)}mm; }
-@media print {
-  /* La hoja ocupa el área útil exacta (@page se come los márgenes): así la
-     vista previa y el papel coinciden al milímetro. */
-  #print-root .pr-page { height: ${pageHeight}; }
-}`;
+  tag.textContent = pageCssText(o);
   return tag;
 }
 
@@ -1041,6 +1074,12 @@ export function printNow(html, opts = {}) {
   restoreTimer = setTimeout(() => {
     if (restoreFn === cleanup) cleanup();
   }, 120000);
+
+  // Guardado directo a PDF (app de Windows): espera a que responda el puente.
+  if (opts && opts.pdf && typeof opts.pdf.send === 'function') {
+    Promise.resolve(opts.pdf.send()).finally(cleanup);
+    return true;
+  }
 
   // Fuerza el layout antes de abrir el diálogo del sistema.
   void root.offsetHeight;
@@ -1145,7 +1184,9 @@ const MODAL_TEMPLATE = `
           <select class="pr-select" data-pr-field="paper" aria-label="Tamaño de papel">
             <option value="A4">A4 · 210 × 297 mm</option>
             <option value="Letter">Carta · 8,5 × 11 in</option>
+            <option value="card" data-pr-paper-card>Tamaño de la muñequera</option>
           </select>
+          <p class="pr-hint" data-pr-paper-hint hidden></p>
         </section>
 
         <section class="pr-group" data-pr-when="wristband">
@@ -1261,7 +1302,8 @@ const MODAL_TEMPLATE = `
       <span class="pr-foot-info" data-pr-summary aria-live="polite"></span>
       <span class="pr-foot-actions">
         <button type="button" class="btn ghost" data-pr-close>Cancelar</button>
-        <button type="button" class="btn primary" data-pr-print>Imprimir / Guardar PDF</button>
+        <button type="button" class="btn" data-pr-print>Imprimir…</button>
+        <button type="button" class="btn primary" data-pr-pdf>Guardar PDF</button>
       </span>
     </footer>
   </div>
@@ -1300,7 +1342,11 @@ function initialConfig(defaults) {
   const size = CARD_SIZE_IN[d.size] ? d.size : d.size === 'custom' ? 'custom' : '3.5x5';
   return {
     type,
-    paper: /letter|carta/i.test(String(d.paper || '')) ? 'Letter' : 'A4',
+    paper: /letter|carta/i.test(String(d.paper || ''))
+      ? 'Letter'
+      : /^(card|wrist|wristband|page)$/i.test(String(d.paper || ''))
+        ? 'card'
+        : 'A4',
     size,
     customW: clamp(num(d.customW ?? d.cardWidth, 3.5), 1, 12),
     customH: clamp(num(d.customH ?? d.cardHeight, 5), 1, 12),
@@ -1386,6 +1432,11 @@ export function openPrintDialog(input = {}, extra = {}) {
   const fitWristband = host.querySelector('[data-pr-fit="wristband"]');
   const fitGrid = host.querySelector('[data-pr-grid="wristband"]');
   const fitSheet = host.querySelector('[data-pr-fit="sheet"]');
+  const paperSelectEl = host.querySelector('[data-pr-field="paper"]');
+  const paperCardOpt = host.querySelector('[data-pr-paper-card]');
+  const paperHintEl = host.querySelector('[data-pr-paper-hint]');
+  const cutCheckEl = host.querySelector('input[data-pr-field="cutLines"]');
+  const gridWristSection = host.querySelector('[data-pr-field="colsW"]')?.closest('section') || null;
 
   const previousFocus = document.activeElement;
   let lastHTML = '';
@@ -1538,14 +1589,33 @@ export function openPrintDialog(input = {}, extra = {}) {
       section.hidden = section.dataset.prWhen !== ui.type;
     }
     customBox.hidden = ui.size !== 'custom';
+    const layout = wristbandLayout(wristbandOpts());
+    const cm = (mm) => (mm / 10).toFixed(1).replace('.', ',');
+    if (paperCardOpt) {
+      paperCardOpt.textContent = `Tamaño de la muñequera · ${cm(layout.requestedW)} × ${cm(layout.requestedH)} cm`;
+    }
+    // Con la página = muñequera no hay rejilla que elegir ni cortes que hacer.
+    const paginaMuñequera = ui.paper === 'card';
+    if (cutCheckEl) cutCheckEl.disabled = paginaMuñequera;
+    if (gridWristSection) {
+      gridWristSection.hidden = gridWristSection.hidden || paginaMuñequera;
+    }
+    if (paperHintEl) {
+      if (paginaMuñequera) {
+        paperHintEl.hidden = false;
+        paperHintEl.textContent = `La página medirá ${cm(layout.requestedW)} × ${cm(layout.requestedH)} cm: lo mismo que la muñequera.`;
+      } else {
+        paperHintEl.hidden = true;
+        paperHintEl.textContent = '';
+      }
+    }
     if (fitWristband) {
-      const layout = wristbandLayout(wristbandOpts());
-      const cm = (mm) => (mm / 10).toFixed(1).replace('.', ',');
-      fitWristband.textContent = `${layout.cardsPerPage} por hoja · ${cm(layout.cardW)} × ${cm(layout.cardH)} cm`;
+      fitWristband.textContent =
+        ui.paper === 'card'
+          ? `Una muñequera por página · ${cm(layout.cardW)} × ${cm(layout.cardH)} cm`
+          : `${layout.cardsPerPage} por hoja · ${cm(layout.cardW)} × ${cm(layout.cardH)} cm`;
     }
     if (fitGrid) {
-      const layout = wristbandLayout(wristbandOpts());
-      const cm = (mm) => (mm / 10).toFixed(1).replace('.', ',');
       if (layout.shrunk) {
         fitGrid.textContent =
           `Para que quepan ${layout.cols} × ${layout.rows} en el papel, cada celda se reduce a ` +
@@ -1779,6 +1849,10 @@ export function openPrintDialog(input = {}, extra = {}) {
       doPrint();
       return;
     }
+    if (event.target.closest('[data-pr-pdf]')) {
+      doSavePdf();
+      return;
+    }
     if (event.target.closest('[data-pr-all]')) {
       for (const play of ui.order) ui.selected.add(play.id);
       for (const li of playListEl.children) {
@@ -1818,7 +1892,19 @@ export function openPrintDialog(input = {}, extra = {}) {
       ui[field] = ['playsPerCard', 'diagramZoom', 'nameScale', 'numScale', 'playerScale', 'routeScale'].includes(field)
         ? Number(raw)
         : raw;
+      // Al pedir «En cm…» el papel pasa a ser la propia muñequera.
+      if (field === 'size' && raw === 'custom' && ui.paper !== 'card') setPaper('card');
       refresh();
+    }
+  }
+
+  /** Cambia el papel y mantiene el selector a la vista. */
+  function setPaper(value) {
+    ui.paper = value;
+    if (paperSelectEl) paperSelectEl.value = value;
+    if (value === 'card') {
+      ui.cols = 0;
+      ui.rows = 0;
     }
   }
 
@@ -1828,7 +1914,8 @@ export function openPrintDialog(input = {}, extra = {}) {
     if (event.target.type === 'checkbox') {
       ui[field] = event.target.checked;
     } else if (field === 'paper') {
-      ui.paper = event.target.value === 'Letter' ? 'Letter' : 'A4';
+      const v = event.target.value;
+      setPaper(v === 'Letter' || v === 'card' ? v : 'A4');
     } else if (field === 'cols' || field === 'rows') {
       ui[field] = clampInt(event.target.value, 1, 8, ui[field]);
     } else if (field === 'colsW' || field === 'rowsW') {
@@ -1836,6 +1923,8 @@ export function openPrintDialog(input = {}, extra = {}) {
       ui[key] = clampInt(event.target.value, 0, 12, 0);
     } else if (field === 'size') {
       ui.size = event.target.value;
+      // Una medida propia en cm se entiende como «la página es la muñequera».
+      if (ui.size === 'custom' && ui.paper !== 'card') setPaper('card');
     } else if (field === 'startNumber') {
       ui.startNumber = Math.round(clamp(event.target.value, 0, 999));
     } else if (field === 'customW' || field === 'customH') {
@@ -1856,10 +1945,58 @@ export function openPrintDialog(input = {}, extra = {}) {
     refresh();
   }
 
+  /** Opciones de página: papel y medidas de la muñequera (para @page). */
+  function pageOpts() {
+    return {
+      paper: ui.paper,
+      size: ui.size,
+      customW: ui.customW,
+      customH: ui.customH,
+      customWcm: ui.customWcm,
+      customHcm: ui.customHcm,
+    };
+  }
+
   function doPrint() {
     if (!lastHTML) return;
-    installPrintStyles({ paper: ui.paper });
-    printNow(lastHTML, { paper: ui.paper });
+    const opts = pageOpts();
+    installPrintStyles(opts);
+    printNow(lastHTML, opts);
+    close();
+  }
+
+  /**
+   * Guardar PDF. En la app de Windows se genera directamente con el tamaño
+   * exacto de la página (el de la muñequera si se eligió ese papel); en el
+   * navegador se abre el diálogo de impresión, que respeta el @page.
+   */
+  async function doSavePdf() {
+    if (!lastHTML) return;
+    const opts = pageOpts();
+    const page = pageSizeOf(opts);
+    let native = null;
+    try {
+      native = await import('./native.js');
+    } catch {
+      native = null;
+    }
+    if (native && typeof native.canPrintPdf === 'function' && native.canPrintPdf()) {
+      const filename = `FlagPlays-${page.key === 'card' ? 'munequera' : 'material'}.pdf`;
+      installPrintStyles(opts);
+      printNow(lastHTML, {
+        ...opts,
+        pdf: {
+          widthMm: page.w,
+          heightMm: page.h,
+          filename,
+          send: () => native.printPdfNative({ widthMm: page.w, heightMm: page.h, filename }),
+        },
+      });
+      close();
+      return;
+    }
+    installPrintStyles(opts);
+    printNow(lastHTML, opts);
     close();
   }
 
