@@ -1,6 +1,12 @@
 # Artefactos de compilación (no se publican)
-dist/
 .cache/
+
+# De dist/ solo se publican los tres binarios que enlaza la página de gracias.
+# El resto (keystore, .aab, depuración, carpetas de trabajo) queda fuera.
+dist/*
+!dist/Instalador-FlagPlays-1.1.0.exe
+!dist/FlagPlays.apk
+!dist/FlagPlays-Windows-x64.zip
 
 # Material de pruebas, capturas de verificación y extracciones temporales
 qa/
