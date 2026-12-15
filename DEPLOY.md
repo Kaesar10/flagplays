@@ -9,7 +9,10 @@
 - Repositorio GitHub: `https://github.com/Kaesar10/flagplays`, rama `main`. **Es público**: Render no
   tiene instalada la GitHub App y necesita leerlo sin autenticación. Si se vuelve privado, hay que
   instalar la GitHub App de Render sobre el repo (o el siguiente deploy fallará).
-- Cada `git push` a `main` redepliega automáticamente (`autoDeploy: true`).
+- El servicio se creó con `autoDeploy: true`. Aun así, en la práctica el push `3dc2228` no se
+  desplegó solo en los primeros minutos y hubo que lanzar el deploy a mano (`deployServer` de la
+  API GraphQL). Tras cada `git push` a `main`, mira **Render → Deploys**; si no aparece solo, usa
+  **Manual Deploy → Deploy latest commit**.
 
 Servicio web Node **sin dependencias** (`npm install` no hace nada). El servidor escucha en
 `process.env.PORT` (fallback local 5173), en `0.0.0.0`, y carga él mismo el `.env` local.
