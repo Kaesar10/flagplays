@@ -507,6 +507,12 @@ function ballSuelto(play, view, th, opts) {
   if (!anchor && !puntos.length) return '';
   const partida = anchor || puntos[0] || { x: 0, y: 0 };
   const bs = Math.max(3.2, Math.min(6, view.ppy * 0.3));
+  // En papel el recorrido del balón también va más grueso y en color sólido.
+  const enPapel = opts.mode === 'print';
+  const escalaBalon = Math.max(0.6, Math.min(3, Number(opts.routeScale) || 1));
+  const anchoBalon = enPapel ? Math.max(2.2, Math.min(4.6, view.ppy * 0.18)) * escalaBalon : 1.5;
+  const colorBalon = enPapel ? th.ball : th.throwLine;
+  const guionBalon = enPapel ? `${n(anchoBalon * 2.2)} ${n(anchoBalon * 2.4)}` : '2 4';
   const out = [];
   if (puntos.length) {
     const px = puntos.map((pt) => fieldToPx(pt, view));
@@ -531,8 +537,8 @@ function ballSuelto(play, view, th, opts) {
     const p2 = { x: ult.x - Math.cos(ang + 0.42) * largo, y: ult.y - Math.sin(ang + 0.42) * largo };
     out.push(
       `<g data-ball-path="1" style="pointer-events:stroke;cursor:pointer">` +
-        `<path d="${d}" fill="none" stroke="${th.throwLine}" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>` +
-        `<path d="M ${n(p1.x)} ${n(p1.y)} L ${n(ult.x)} ${n(ult.y)} L ${n(p2.x)} ${n(p2.y)}" fill="none" stroke="${th.throwLine}" stroke-width="1.5" stroke-linecap="round"/>` +
+        `<path d="${d}" fill="none" stroke="${colorBalon}" stroke-width="${n(anchoBalon)}" stroke-dasharray="${guionBalon}" stroke-linecap="round"/>` +
+        `<path d="M ${n(p1.x)} ${n(p1.y)} L ${n(ult.x)} ${n(ult.y)} L ${n(p2.x)} ${n(p2.y)}" fill="none" stroke="${colorBalon}" stroke-width="${n(anchoBalon)}" stroke-linecap="round"/>` +
         `</g>`
     );
   }
@@ -614,7 +620,18 @@ function ballLayer(play, view, th, opts) {
   }
   if (t < release) {
     const out = [];
-    if (opts.mode === 'editor' && opts.showThrowLine) {
+    // La línea del pase también se imprime: en papel va algo más gruesa y en
+    // el color del balón para que se lea en la muñequera y en el PDF.
+    if ((opts.mode === 'editor' || opts.mode === 'print') && opts.showThrowLine) {
+      const esImpresion = opts.mode === 'print';
+      const escalaPase = Math.max(0.6, Math.min(3, Number(opts.routeScale) || 1));
+      const anchoPase = esImpresion
+        ? Math.max(2.2, Math.min(4.6, view.ppy * 0.18)) * escalaPase
+        : 1.4;
+      const guionesPase = esImpresion
+        ? `${n(anchoPase * 2.2)} ${n(anchoPase * 2.4)}`
+        : '3 4';
+      const colorPase = esImpresion ? th.ball : th.throwLine;
       // Un trazo por cada tramo: doble pase, doble QB…
       for (const leg of legs.length ? legs : [{ fromId: qb.id, toId: target.id }]) {
         const desde = play.players.find((p) => p.id === leg.fromId) || qb;
@@ -625,7 +642,7 @@ function ballLayer(play, view, th, opts) {
         const pa = fieldToPx(a, view);
         const pb = fieldToPx(b, view);
         out.push(
-          `<line data-ball="1" x1="${n(pa.x)}" y1="${n(pa.y)}" x2="${n(pb.x)}" y2="${n(pb.y)}" stroke="${th.throwLine}" stroke-width="1.4" stroke-dasharray="3 4" style="pointer-events:stroke;cursor:pointer"/>`
+          `<line data-ball="1" x1="${n(pa.x)}" y1="${n(pa.y)}" x2="${n(pb.x)}" y2="${n(pb.y)}" stroke="${colorPase}" stroke-width="${n(anchoPase)}" stroke-dasharray="${guionesPase}" stroke-linecap="round" style="pointer-events:stroke;cursor:pointer"/>`
         );
       }
     }
