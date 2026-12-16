@@ -76,7 +76,9 @@ No se envía ningún correo automático (el flujo actual es pago → página de 
 
 - `landing/index.html` + `landing.css` + `landing.js`: nueva cabecera con CTA, hero con tipografía
   display y chips flotantes, tira de confianza, demo sin modal, sección de 3 pasos, galería con
-  créditos, tarjetas optimizadas, precio, FAQ y pie completo con contacto, legal y créditos.
+  créditos, **9 tarjetas de funcionalidades** (las 6 originales + «Rutas, pase y motion»,
+  «Muñequeras a medida» y «Catálogo y libreta»), precio, FAQ y pie completo con contacto, legal y
+  créditos.
 - **La demo no muestra el diálogo de términos**: el iframe apunta a `/index.html?demo=1` y
   `src/main.js` detecta `modoDemo` para no bloquear la vista (no guarda la aceptación). Abrir
   `/index.html` sin `?demo=1` sigue mostrando el diálogo obligatorio.
@@ -147,7 +149,7 @@ node qa/flagplays-pago-qa.mjs              # arranque, webhook, etc.
 node qa/flagplays-entrega-qa.mjs           # 36 comprobaciones con un Stripe FALSO: pagada/impagada,
                                            # firma, descargas reales, casillas, /.env, /dist, success_url...
 node tests/legal.mjs                       # 198 comprobaciones de textos legales publicados ES/EN
-node tests/landing.mjs                     # 41 comprobaciones de estructura/assets/créditos de la landing
+node tests/landing.mjs                     # 45 comprobaciones de estructura/assets/créditos de la landing
 ```
 
 `qa/flagplays-entrega-qa.mjs` no toca Stripe real: usa `STRIPE_API_BASE` para apuntar a un Stripe

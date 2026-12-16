@@ -66,6 +66,10 @@ for (const r of refs) {
 ok(faltan.length === 0, `todos los assets referidos existen${faltan.length ? ': ' + faltan.join(', ') : ''}`);
 ok(!/docs\/captura-[^"]+\.png/.test(html), 'las capturas de características usan versiones WebP optimizadas');
 ok(!/<img[^>]+src="[^"]+\.jpe?g"/.test(html), 'las fotos de la landing usan WebP');
+ok((html.match(/<figure class="reveal">/g) || []).length === 9, 'hay nueve tarjetas de funcionalidades');
+for (const titulo of ['Rutas, pase y motion', 'Muñequeras a medida', 'Catálogo y libreta']) {
+  ok(html.includes('<strong>' + titulo + '</strong>'), `tarjeta nueva: ${titulo}`);
+}
 for (const m of css.matchAll(/url\('([^']+)'\)/g)) {
   const r = m[1];
   if (/^(data:|https?:)/.test(r)) continue;
