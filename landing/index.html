@@ -252,7 +252,17 @@
         <li>Web, Windows y Android</li>
         <li>Sin suscripción, pago único</li>
       </ul>
-      <button id="btn-comprar" class="btn btn-primario">Comprar por 29 €</button>
+      <div class="consentimiento-compra">
+        <label class="consentimiento" for="acepto-terminos">
+          <input type="checkbox" id="acepto-terminos" required>
+          <span>He leído y acepto las <a href="../docs/terminos.html" target="_blank" rel="noopener">condiciones de compra</a> y la <a href="../docs/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span>
+        </label>
+        <label class="consentimiento" for="acepto-inmediato">
+          <input type="checkbox" id="acepto-inmediato" required>
+          <span>Solicito el <strong>suministro inmediato</strong> de FlagPlays y reconozco que, <strong>una vez iniciada la descarga, pierdo el derecho de desistimiento</strong> de 14 días naturales.</span>
+        </label>
+      </div>
+      <button id="btn-comprar" class="btn btn-primario" disabled>Comprar por 29 €</button>
       <p id="estado-pago" class="estado-pago" role="status"></p>
     </div>
   </section>
@@ -278,6 +288,10 @@
     <details class="reveal">
       <summary>¿Hay suscripción mensual?</summary>
       <p>No. Es un pago único por licencia de por vida.</p>
+    </details>
+    <details class="reveal">
+      <summary>¿Puedo desistir de la compra?</summary>
+      <p>Tienes 14 días naturales para desistir mientras no hayas iniciado la descarga. Al pagar marcas expresamente que solicitas el suministro inmediato y que, una vez iniciada la descarga, pierdes el derecho de desistimiento. La garantía legal por falta de conformidad no se ve afectada.</p>
     </details>
   </section>
 

@@ -88,15 +88,31 @@ if (puedeContar) {
 
 const btnComprar = document.getElementById('btn-comprar');
 const estado = document.getElementById('estado-pago');
+const aceptoTerminos = document.getElementById('acepto-terminos');
+const aceptoInmediato = document.getElementById('acepto-inmediato');
+let enviando = false;
+
+function actualizarBoton() {
+  if (!btnComprar) return;
+  btnComprar.disabled = enviando || !aceptoTerminos?.checked || !aceptoInmediato?.checked;
+}
+actualizarBoton();
+aceptoTerminos?.addEventListener('change', actualizarBoton);
+aceptoInmediato?.addEventListener('change', actualizarBoton);
 
 btnComprar?.addEventListener('click', async () => {
+  if (!aceptoTerminos?.checked || !aceptoInmediato?.checked) {
+    estado.textContent = 'Marca las dos casillas para poder comprar.';
+    return;
+  }
   estado.textContent = 'Redirigiendo al pago…';
-  btnComprar.disabled = true;
+  enviando = true;
+  actualizarBoton();
   try {
     const respuesta = await fetch('/api/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
+      body: JSON.stringify({ acepta: true }),
     });
     const datos = await respuesta.json().catch(() => ({ error: 'Respuesta no válida del servidor.' }));
     if (respuesta.ok && datos.url) {
@@ -105,8 +121,9 @@ btnComprar?.addEventListener('click', async () => {
     }
     estado.textContent = datos.error || 'No se pudo iniciar el pago. Inténtalo de nuevo.';
   } catch (err) {
-    estado.textContent = 'No se pudo contactar con el servidor. ¿Está la app en marcha?';
+    estado.textContent = 'No se pudo contactar con el servidor. Inténtalo de nuevo en unos segundos.';
   } finally {
-    btnComprar.disabled = false;
+    enviando = false;
+    actualizarBoton();
   }
 });

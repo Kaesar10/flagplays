@@ -304,6 +304,9 @@ Copy-Item -LiteralPath $WwwDir -Destination $OutWww -Recurse -Force
 foreach ($rel in @("index.html", "src\main.js", "styles\app.css")) {
     Assert-File (Join-Path $OutWww $rel) "www\$rel en la distribución"
 }
+$LicenseSrc = Join-Path $Root "windows\LICENCIA.txt"
+Assert-File $LicenseSrc "windows\LICENCIA.txt"
+Copy-Item -LiteralPath $LicenseSrc -Destination (Join-Path $OutDir "LICENCIA.txt") -Force
 
 $Readme = @"
 FlagPlays - pizarra de jugadas de flag football
@@ -330,6 +333,8 @@ Los ficheros exportados (PNG, PDF, JSON...) se guardan en la carpeta Descargas.
 
 Datos de la app:
   %LOCALAPPDATA%\FlagPlays     (datos del motor web, caché y registro app.log)
+
+Licencia de uso y soporte: consulta LICENCIA.txt en esta carpeta.
 "@
 Set-Content -LiteralPath (Join-Path $OutDir "LEEME.txt") -Value $Readme -Encoding UTF8
 
@@ -353,7 +358,7 @@ try {
 } finally {
     $zipArchive.Dispose()
 }
-$zipMustHave = @("FlagPlays/FlagPlays.exe", "FlagPlays/www/index.html", "FlagPlays/Microsoft.Web.WebView2.Core.dll", "FlagPlays/WebView2Loader.dll")
+$zipMustHave = @("FlagPlays/FlagPlays.exe", "FlagPlays/www/index.html", "FlagPlays/Microsoft.Web.WebView2.Core.dll", "FlagPlays/WebView2Loader.dll", "FlagPlays/LICENCIA.txt")
 $zipTop = ($zipEntries | Where-Object { $_ -notmatch "/" })
 foreach ($entry in $zipMustHave) {
     if (-not ($zipEntries -contains $entry)) {

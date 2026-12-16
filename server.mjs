@@ -137,6 +137,15 @@ async function createCheckoutSession({ priceId, baseUrl }) {
   params.set('success_url', baseUrl + '/landing/gracias.html?session_id={CHECKOUT_SESSION_ID}');
   params.set('cancel_url', baseUrl + '/landing/#precios');
   params.set('metadata[producto]', 'flagplays');
+  // Consentimiento expreso recogido en la landing con dos casillas separadas antes de pagar.
+  // Queda registrado en la sesión de Stripe (y se le recuerda al comprador en la pasarela).
+  params.set('metadata[acepta_terminos]', 'si');
+  params.set('metadata[suministro_inmediato]', 'si');
+  params.set('metadata[fecha_aceptacion]', new Date().toISOString());
+  params.set(
+    'custom_text[submit][message]',
+    'Al pagar aceptas las condiciones de compra y solicitas el suministro inmediato de FlagPlays. Una vez iniciada la descarga, pierdes el derecho de desistimiento de 14 días naturales.'
+  );
 
   const response = await fetch(STRIPE_API + '/checkout/sessions', {
     method: 'POST',
@@ -351,6 +360,14 @@ async function handleCheckout(req, res) {
     body = await readJson(req);
   } catch (err) {
     return sendJson(res, 400, { error: err.message });
+  }
+
+  // La renuncia al desistimiento de contenido digital exige consentimiento previo y expreso.
+  // Sin la casilla marcada (acepta: true) no se crea la sesión de pago.
+  if (!body || body.acepta !== true) {
+    return sendJson(res, 400, {
+      error: 'Debes aceptar las condiciones de compra y el suministro inmediato antes de pagar.',
+    });
   }
 
   // El precio lo decide el servidor: se ignora cualquier priceId que mande el cliente.

@@ -4,258 +4,262 @@
 //
 // Estructura de cada documento:
 //   { id, title, summary, updated, blocks: [{ t: 'h'|'p'|'ul'|'note', text | items }] }
+//
+// La versión inglesa (legal-texts-en.js) debe tener exactamente los mismos
+// documentos, en el mismo orden y con los mismos tipos de bloque.
 
 import { LEGAL_DOCS_EN, LEGAL_UPDATED_EN } from './legal-texts-en.js';
 
-export const LEGAL_UPDATED = '10 de diciembre de 2026';
+export const LEGAL_UPDATED = '16 de diciembre de 2026';
 
-/**
- * Datos públicos del proyecto. No se indica ningún dato personal: FlagPlays se
- * distribuye como aplicación y software libre, sin actividad
- * comercial ni prestación de servicios remunerados.
- */
+/** Datos públicos del titular que aparecen en el aviso legal y en la política de privacidad. */
 export const LEGAL_TITULAR = {
   app: 'FlagPlays',
-  web: 'https://kaesar10.github.io/flagplays/',
+  titular: 'César Enrique Frías Ramos',
+  nif: '79203555L',
+  direccion: 'C/ Picador José Morales Chocolate 25, 41800 Sanlúcar la Mayor (Sevilla), España',
+  email: 'kaesar10@gmail.com',
+  web: 'https://flagplays.onrender.com',
   repo: 'https://github.com/Kaesar10/flagplays',
-  support: 'el canal de soporte de la ficha oficial de FlagPlays en Google Play',
+  support: 'kaesar10@gmail.com',
 };
+
+const T = LEGAL_TITULAR;
 
 export const LEGAL_DOCS = [
   {
     id: 'privacidad',
     title: 'Política de privacidad',
-    summary: 'Qué datos trata FlagPlays. En resumen: ninguno sale de tu dispositivo.',
+    summary: 'Qué datos trata FlagPlays al usar la app y al comprar la licencia en la web.',
     updated: LEGAL_UPDATED,
     blocks: [
       {
         t: 'note',
-        text: 'Resumen: FlagPlays no recopila, no transmite y no comparte datos personales. Toda la información que creas se guarda únicamente en tu dispositivo.',
+        text: 'Resumen: la aplicación funciona en tu dispositivo y no envía tus jugadas. En la web de venta tratamos, junto con Stripe y nuestro proveedor de alojamiento, los datos necesarios para cobrar y darte acceso a las descargas.',
       },
       { t: 'h', text: '1. Responsable del tratamiento' },
       {
         t: 'p',
-        text: 'FlagPlays es una aplicación de código abierto para el diseño de jugadas de flag football. No se crean cuentas de usuario y la aplicación no trata datos de pago: la adquisición, si procede, se tramita íntegramente en la plataforma de distribución correspondiente. Para cualquier consulta sobre privacidad puedes utilizar ' +
-          LEGAL_TITULAR.support + '.',
+        text:
+          'El responsable del tratamiento es ' + T.titular + ', con NIF ' + T.nif + ' y domicilio en ' + T.direccion +
+          '. Para cualquier cuestión sobre privacidad puedes escribir a ' + T.email + '.',
       },
-      { t: 'h', text: '2. Datos que se recogen' },
+      { t: 'h', text: '2. La aplicación: tus jugadas se quedan en tu dispositivo' },
       {
         t: 'p',
-        text: 'Ninguno. La aplicación no recoge datos personales, no crea cuentas y no exige registro. En particular:',
+        text: 'La aplicación no crea cuentas ni requiere registro. Las jugadas, formaciones, rutas, árboles, carpetas y preferencias se guardan solo en tu dispositivo. No hay analítica, publicidad ni identificadores de seguimiento, y no se envía tu contenido a servidores nuestros ni de terceros. La versión de Android no solicita acceso a Internet y la de escritorio bloquea el tráfico de red por diseño.',
       },
+      { t: 'h', text: '3. La web de venta: qué datos tratamos' },
+      {
+        t: 'p',
+        text: 'Cuando compras una licencia en ' + T.web + ' tratamos la dirección de correo electrónico asociada al pago, el identificador de la sesión de Stripe, el importe, la moneda, el estado y la fecha del pago, y los datos técnicos necesarios para servir la web (como la dirección IP o los datos de la petición en los registros del servidor). No recibimos ni almacenamos el número completo de tu tarjeta ni tus credenciales bancarias: esos datos se introducen en Stripe. Si aceptas el suministro inmediato, dejamos constancia de esa aceptación y de su fecha en la sesión de pago.',
+      },
+      { t: 'h', text: '4. Para qué y con qué base jurídica' },
       {
         t: 'ul',
         items: [
-          'No hay analítica, publicidad ni identificadores de seguimiento.',
-          'No se envía información a servidores propios ni de terceros: la aplicación funciona sin conexión.',
-          'No se accede a contactos, cámara, micrófono, ubicación ni archivos ajenos a los que el usuario elige expresamente.',
+          'Gestionar la compra, verificar el pago y darte acceso a las descargas: ejecución del contrato (art. 6.1.b RGPD).',
+          'Atender incidencias, devoluciones y solicitudes de derechos: ejecución del contrato y cumplimiento de obligaciones legales (art. 6.1.b y 6.1.c RGPD).',
+          'Conservar facturas y registros de la transacción: obligaciones legales contables y fiscales (art. 6.1.c RGPD).',
+          'Mantener la seguridad de la web y prevenir el fraude: interés legítimo (art. 6.1.f RGPD).',
+          'No hacemos marketing ni elaboramos perfiles con tus datos.',
         ],
       },
-      { t: 'h', text: '3. Dónde se guardan los datos' },
+      { t: 'h', text: '5. Proveedores y destinatarios' },
       {
         t: 'p',
-        text: 'Jugadas, formaciones, rutas, árboles de rutas, carpetas y preferencias se guardan solo en el almacenamiento local de tu dispositivo. No existe copia en la nube ni sincronización con servidores.',
+        text: 'Usamos Stripe Payments Europe, Ltd. para procesar el pago y Render Services, Inc. como proveedor de alojamiento. Ambos tratan los datos por cuenta nuestra como encargados, salvo los tratamientos que realicen por obligaciones propias. También podemos comunicar datos a administraciones públicas, juzgados o fuerzas de seguridad cuando exista una obligación legal. Alguno de estos proveedores puede tratar datos fuera del Espacio Económico Europeo con garantías como las cláusulas contractuales tipo de la Comisión Europea o un marco de protección equivalente.',
       },
+      { t: 'h', text: '6. Cuánto tiempo los conservamos' },
       {
         t: 'p',
-        text: 'Si desinstalas la aplicación o borras sus datos, esa información se elimina y no puede recuperarse, salvo que previamente hayas exportado una copia (PDF, PNG o la libreta en JSON).',
+        text: 'Los datos de la compra se conservan mientras dure la relación y, después, durante los plazos legales de prescripción y las obligaciones contables y fiscales (con carácter general, seis años). Los registros técnicos del servidor se conservan solo durante el tiempo necesario para la seguridad y el mantenimiento, según el proveedor de alojamiento. Cuando dejan de ser necesarios se suprimen o anonimizan.',
       },
-      { t: 'h', text: '4. Permisos' },
-      {
-        t: 'ul',
-        items: [
-          'Almacenamiento (solo en versiones antiguas de Android): para guardar los archivos que exportas.',
-          'Selección de imágenes y vídeos: solo cuando pides importar o calcar una jugada desde una foto; el archivo se procesa en el dispositivo.',
-          'Vibración: aviso táctil opcional al guardar.',
-        ],
-      },
+      { t: 'h', text: '7. Tus derechos' },
       {
         t: 'p',
-        text: 'La aplicación no solicita acceso a Internet en la versión de Android y, en la versión de escritorio, el tráfico de red está bloqueado por diseño.',
+        text: 'Puedes ejercer los derechos de acceso, rectificación, supresión, limitación del tratamiento, portabilidad y oposición escribiendo a ' + T.email + ' desde la dirección con la que compraste e indicando tu solicitud. Si consideras que no hemos atendido correctamente tu solicitud, puedes presentar una reclamación ante la Agencia Española de Protección de Datos (www.aepd.es).',
       },
-      { t: 'h', text: '5. Exportaciones y uso compartido' },
+      { t: 'h', text: '8. Menores y cambios' },
       {
         t: 'p',
-        text: 'Las exportaciones (PDF, PNG, JSON, enlaces o impresión) se generan en el propio dispositivo. Solo salen de él si tú decides compartirlas o guardarlas en otro servicio. En ese momento se aplican las condiciones de privacidad de ese servicio, ajenas a FlagPlays.',
+        text: 'La contratación en la web está dirigida a personas mayores de 18 años. La aplicación puede usarse en entornos deportivos y educativos con menores bajo la supervisión de sus entrenadores o responsables. Si cambiamos la forma de tratar los datos, actualizaremos esta política antes de aplicar el cambio y, cuando corresponda, pediremos el consentimiento.',
       },
-      { t: 'h', text: '6. Menores' },
+      { t: 'h', text: '9. Cookies' },
       {
         t: 'p',
-        text: 'La aplicación puede usarse en el ámbito deportivo y educativo con menores bajo la supervisión de sus entrenadores o responsables. Al no recogerse dato alguno, no se trata información personal de menores.',
-      },
-      { t: 'h', text: '7. Derechos' },
-      {
-        t: 'p',
-        text: 'Al no tratarse datos personales en servidores, los derechos de acceso, rectificación, supresión y portabilidad se ejercen directamente sobre el dispositivo: puedes consultar, exportar o eliminar toda la información desde la propia aplicación y desde los ajustes del sistema.',
-      },
-      {
-        t: 'p',
-        text: 'Esta política se ha redactado conforme al Reglamento (UE) 2016/679 (RGPD) y a la Ley Orgánica 3/2018 (LOPDGDD). Si en el futuro se incorporara cualquier tratamiento de datos, se informaría previamente y se atenderían los derechos reconocidos en dichas normas.',
-      },
-      { t: 'h', text: '8. Cambios' },
-      {
-        t: 'p',
-        text: 'Si la aplicación incorporara en el futuro alguna función que trate datos, esta política se actualizaría antes de su puesta en marcha y se pediría el consentimiento que corresponda.',
+        text: 'Esta web no utiliza cookies propias de analítica, publicidad o seguimiento. El proceso de pago se completa en el dominio de Stripe, que puede utilizar cookies técnicas o antifraude propias conforme a su política de privacidad. La aplicación que se instala no usa cookies.',
       },
     ],
   },
   {
     id: 'terminos',
     title: 'Términos y condiciones de uso',
-    summary: 'Condiciones generales de uso de la aplicación y licencia de uso.',
+    summary: 'Condiciones de uso, compra de la licencia, pago, entrega inmediata y garantías.',
     updated: LEGAL_UPDATED,
     blocks: [
       { t: 'h', text: '1. Objeto y aceptación' },
       {
         t: 'p',
-        text: 'Estos términos regulan el uso de FlagPlays, aplicación para diseñar, guardar y exportar jugadas de flag football. La instalación, el acceso o el uso de la aplicación implican la aceptación de estas condiciones en la versión vigente. Si no las aceptas, no uses la aplicación.',
+        text: 'Estos términos regulan el uso de FlagPlays, aplicación para diseñar, guardar y exportar jugadas de flag football, y la compra de su licencia en la web ' + T.web + '. Al usar la aplicación o completar una compra aceptas estos términos en su versión vigente. Si no estás de acuerdo, no uses la aplicación ni realices la compra.',
       },
-      { t: 'h', text: '2. Licencia de uso' },
+      { t: 'h', text: '2. Titular y contacto' },
       {
         t: 'p',
-        text: 'Se concede una licencia de uso, personal, no exclusiva e intransferible para utilizar FlagPlays con fines deportivos, formativos o de entrenamiento, en cualquier equipo, club, escuela o usuario particular, sin limitación territorial.',
+        text: 'El titular de FlagPlays es ' + T.titular + ', NIF ' + T.nif + ', con domicilio en ' + T.direccion + '. Correo de contacto y soporte: ' + T.email + '.',
+      },
+      { t: 'h', text: '3. Licencia de uso' },
+      {
+        t: 'p',
+        text: 'La compra otorga una licencia personal, no exclusiva e intransferible para usar FlagPlays con fines deportivos, formativos o de entrenamiento, en cualquier equipo, club, escuela o usuario particular, sin limitación territorial. Puedes instalar y usar la aplicación en los dispositivos de la misma persona o equipo. La licencia no comprende la reventa, redistribución, cesión a terceros fuera de tu equipo ni explotación comercial de la aplicación.',
       },
       {
         t: 'p',
-        text: 'La aplicación se distribuye también como software libre. El código fuente está disponible en ' +
-          LEGAL_TITULAR.repo +
-          ' y puede consultarse, modificarse y reutilizarse conforme a la licencia publicada en ese repositorio.',
+        text: 'El código fuente se publica en ' + T.repo + ' a efectos de transparencia. Salvo que el repositorio incluya una licencia expresa que indique otra cosa, esa publicación no concede derechos de uso, modificación ni redistribución distintos de los necesarios para usar la aplicación conforme a estos términos.',
       },
-      { t: 'h', text: '3. Condiciones de uso' },
+      { t: 'h', text: '4. Compra, precio y pago' },
       {
         t: 'ul',
         items: [
-          'Usar la aplicación de forma lícita y conforme a estas condiciones.',
-          'No utilizarla para actividades ilícitas ni para dañar a terceros.',
-          'No presentar la aplicación como un producto propio ni redistribuirla con fines comerciales.',
-          'No retirar los avisos de autoría, licencia o marca del proyecto.',
+          'La licencia de FlagPlays cuesta 29,00 euros, en un único pago y sin suscripción. El importe total y los impuestos aplicables, si los hubiera, se muestran antes de confirmar el pago.',
+          'El pago se tramita en la pasarela Stripe. Al confirmar, aceptas también las condiciones que Stripe muestra en el proceso de pago.',
+          'La compra queda formalizada cuando Stripe confirma el pago. Después te llevamos a la página desde la que puedes descargar las versiones para Windows y Android y la carpeta portable.',
+          'La licencia no se renueva automáticamente ni genera cargos periódicos.',
         ],
       },
-      { t: 'h', text: '4. Adquisición y precio' },
+      { t: 'h', text: '5. Entrega inmediata y derecho de desistimiento' },
       {
         t: 'p',
-        text: 'La aplicación se distribuye a través de sus canales oficiales. El precio, la forma de pago y las condiciones de compra, si procede, son las que se muestren en el canal de distribución correspondiente en el momento de la adquisición. La compra se tramita íntegramente en esa plataforma y se rige por sus propias condiciones.',
+        text: 'FlagPlays es contenido digital y se suministra de forma inmediata mediante descarga. Antes de pagar tienes que marcar expresamente una casilla separada en la que solicitas el suministro inmediato y reconoces que, una vez iniciada la descarga, pierdes tu derecho de desistimiento de 14 días naturales (artículo 103.m del Real Decreto Legislativo 1/2007, de 16 de noviembre, por el que se aprueba el texto refundido de la Ley General para la Defensa de los Consumidores y Usuarios, TRLGDCU). Sin ese consentimiento no se completa la compra.',
       },
-      { t: 'h', text: '5. Versión en desarrollo' },
       {
         t: 'p',
-        text: 'La aplicación se encuentra en fase de desarrollo activo. Puede contener errores, cambiar funciones o incorporar mejoras sin previo aviso. No se garantiza que todas las funciones estén disponibles de forma permanente ni que el formato de los archivos exportados se mantenga invariable.',
+        text: 'Si todavía no has iniciado la descarga y quieres desistir, escríbenos a ' + T.email + ' indicando el correo con el que compraste y la fecha. La renuncia al desistimiento después de iniciar la descarga no afecta a tus derechos por falta de conformidad ni a los derechos que la ley te reconozca de forma imperativa.',
       },
-      { t: 'h', text: '6. Contenido creado por el usuario' },
+      { t: 'h', text: '6. Garantías, falta de conformidad y responsabilidad' },
       {
         t: 'p',
-        text: 'Las jugadas, formaciones, rutas, notas y cualquier otro contenido que crees son tuyos. No se reclama ningún derecho sobre ellos y permanecen únicamente en tu dispositivo. Eres responsable de su uso y de las copias de seguridad que decidas guardar.',
-      },
-      { t: 'h', text: '7. Propiedad intelectual' },
-      {
-        t: 'p',
-        text: 'El nombre de la aplicación, su diseño, sus textos, sus iconos y el código fuente de este proyecto pertenecen al proyecto FlagPlays. Las marcas y contenidos de terceros citados (por ejemplo, denominaciones de sistemas de juego o de organizaciones deportivas) pertenecen a sus respectivos titulares. Esta aplicación no está afiliada, patrocinada ni respaldada por ninguna de esas organizaciones.',
-      },
-      { t: 'h', text: '8. Garantías y responsabilidad' },
-      {
-        t: 'p',
-        text: 'La aplicación se ofrece «tal cual» y «según disponibilidad», sin garantía de funcionamiento ininterrumpido ni de ausencia de errores. En la medida permitida por la ley, no se responde de daños indirectos, pérdida de datos derivada de un borrado o de un fallo del dispositivo, ni de las decisiones deportivas tomadas a partir de las jugadas diseñadas con la aplicación.',
+        text: 'La aplicación se ofrece con la garantía legal de conformidad que corresponda a los consumidores. Si el producto no se ajusta a lo pactado, puedes solicitar su puesta en conformidad, una reducción del precio o la resolución del contrato conforme a la normativa. En lo no cubierto por normas imperativas, la aplicación se ofrece «tal cual» y no respondemos de daños indirectos, de la pérdida de datos derivada de un borrado o de un fallo del dispositivo, ni de las decisiones deportivas tomadas a partir de las jugadas diseñadas con la aplicación.',
       },
       {
         t: 'p',
         text: 'El usuario es responsable de mantener copias de seguridad de su libreta mediante las exportaciones disponibles.',
       },
-      { t: 'h', text: '9. Actualizaciones y modificaciones' },
+      { t: 'h', text: '7. Contenido creado por el usuario' },
       {
         t: 'p',
-        text: 'Estos términos pueden actualizarse para reflejar cambios en la aplicación o en la normativa aplicable. La versión vigente será siempre la que muestre la aplicación y, si la modificación es sustancial, se volverá a solicitar su aceptación.',
+        text: 'Las jugadas, formaciones, rutas, notas y cualquier otro contenido que crees son tuyos. No se reclama ningún derecho sobre ellos y permanecen únicamente en tu dispositivo. Eres responsable de su uso y de las copias de seguridad que decidas guardar.',
       },
-      { t: 'h', text: '10. Legislación aplicable y resolución de conflictos' },
+      { t: 'h', text: '8. Propiedad intelectual' },
       {
         t: 'p',
-        text: 'Estas condiciones se rigen por la legislación española. Cualquier controversia derivada del uso de la aplicación se someterá a los juzgados y tribunales competentes conforme a la normativa aplicable, respetando en todo caso los derechos que la ley reconoce al consumidor.',
+        text: 'El nombre FlagPlays, su diseño, sus textos, sus iconos, su código fuente y el resto de elementos propios pertenecen a su titular o se usan con autorización. Las marcas y contenidos de terceros citados pertenecen a sus respectivos titulares; esta aplicación no está afiliada, patrocinada ni respaldada por ninguna federación ni organización deportiva. No se permite retirar los avisos de autoría, licencia o marca.',
+      },
+      { t: 'h', text: '9. Versión en desarrollo y actualizaciones' },
+      {
+        t: 'p',
+        text: 'La aplicación está en evolución: puede contener errores, cambiar funciones o incorporar mejoras. La licencia es perpetua para usar la versión adquirida y las actualizaciones que se publiquen. No se garantiza la disponibilidad ininterrumpida de servicios en línea ajenos a la aplicación ni que el formato de los archivos exportados se mantenga invariable.',
+      },
+      { t: 'h', text: '10. Modificaciones, legislación aplicable y conflictos' },
+      {
+        t: 'p',
+        text: 'Podemos actualizar estos términos para reflejar cambios en la aplicación o en la normativa. La versión vigente es la publicada en la web y en la aplicación; si la modificación afecta a un contrato ya celebrado, no se aplicará retroactivamente en perjuicio del consumidor. Estos términos se rigen por la legislación española. Para cualquier controversia con consumidores serán competentes los juzgados y tribunales que determine la ley, respetando en todo caso los derechos que la normativa reconoce al consumidor.',
       },
       { t: 'h', text: '11. Aceptación' },
       {
         t: 'p',
-        text: 'Para utilizar FlagPlays debes leer y aceptar estos términos y la política de privacidad.',
+        text: 'Al completar la compra declaras haber leído y aceptado estos términos, la política de privacidad y el aviso legal. La aceptación expresa del suministro inmediato y de la pérdida del derecho de desistimiento se recoge en una casilla separada antes del pago.',
       },
     ],
   },
   {
     id: 'aviso-legal',
     title: 'Aviso legal',
-    summary: 'Titularidad, condiciones de acceso y propiedad intelectual.',
+    summary: 'Titularidad del sitio, datos del vendedor, condiciones de acceso y propiedad intelectual.',
     updated: LEGAL_UPDATED,
     blocks: [
-      { t: 'h', text: '1. Identificación' },
+      { t: 'h', text: '1. Identificación del titular' },
       {
         t: 'p',
-        text: 'FlagPlays es un proyecto de software y de código abierto destinado al diseño de jugadas de flag football. La aplicación se distribuye a través de sus canales oficiales y no incluye publicidad.',
+        text: 'Titular del sitio web y de la aplicación FlagPlays: ' + T.titular + ', persona física (autónomo), NIF ' + T.nif + ', con domicilio en ' + T.direccion + '. Correo electrónico: ' + T.email + '. Nombre comercial: FlagPlays.',
       },
       { t: 'h', text: '2. Objeto' },
       {
         t: 'p',
-        text: 'La aplicación permite dibujar, guardar, imprimir y compartir jugadas de flag football, así como gestionar un catálogo de jugadas y muñequeras de consulta. Su finalidad es exclusivamente deportiva, formativa y de entrenamiento.',
+        text: 'Este sitio ofrece información sobre FlagPlays, permite probar la aplicación y comprar la licencia de uso. La aplicación está destinada al diseño de jugadas de flag football con finalidad deportiva, formativa y de entrenamiento.',
       },
-      { t: 'h', text: '3. Condiciones de acceso y uso' },
+      { t: 'h', text: '3. Condiciones de acceso y uso (LSSI)' },
       {
         t: 'p',
-        text: 'En cumplimiento de la Ley 34/2002, de 11 de julio, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), se informa de que la aplicación se distribuye a través de plataformas de terceros y de este sitio. Las condiciones y el precio de adquisición, si procede, son las que se muestren en el canal de distribución correspondiente.',
-      },
-      {
-        t: 'p',
-        text: 'El acceso a la aplicación es no requiere registro. El usuario se compromete a hacer un uso diligente y lícito de la aplicación y de los materiales que genere con ella, conforme a los términos y condiciones de uso.',
-      },
-      { t: 'h', text: '4. Propiedad intelectual e industrial' },
-      {
-        t: 'p',
-        text: 'El diseño de la aplicación, su código fuente, los textos, los iconos y el resto de elementos propios están protegidos por la normativa de propiedad intelectual e industrial. Se permite su consulta y reutilización conforme a la licencia del repositorio del proyecto.',
+        text: 'En cumplimiento de la Ley 34/2002, de 11 de julio, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), se informa de que este sitio es titularidad del titular indicado. El acceso a la web es libre y no requiere registro. El uso de la web y de la aplicación se rige por los términos y condiciones de uso.',
       },
       {
         t: 'p',
-        text: 'Queda prohibida la reproducción, distribución o transformación de los elementos del proyecto para su explotación comercial sin autorización expresa.',
+        text: 'El usuario se compromete a hacer un uso diligente y lícito de la web y de los materiales que genere con la aplicación, y a no realizar acciones que dañen el sitio o impidan su funcionamiento normal.',
       },
-      { t: 'h', text: '5. Exclusión de responsabilidad' },
+      { t: 'h', text: '4. Precio, pago y compra' },
       {
         t: 'p',
-        text: 'No se garantiza la disponibilidad ininterrumpida de la aplicación ni la ausencia de errores. Tampoco se garantiza la exactitud de las jugadas que el usuario cree ni su idoneidad para una competición concreta. El uso de la aplicación no sustituye el criterio técnico del entrenador.',
+        text: 'La licencia de FlagPlays se ofrece por 29,00 euros, pago único, a través de la pasarela Stripe. Las condiciones de compra, entrega inmediata y desistimiento están en los términos y condiciones. El titular puede modificar el precio para futuras compras; el precio aplicable es el mostrado antes de confirmar el pago.',
       },
-      { t: 'h', text: '6. Enlaces' },
+      { t: 'h', text: '5. Propiedad intelectual e industrial' },
       {
         t: 'p',
-        text: 'La aplicación no incluye enlaces que recojan datos personales. Cualquier enlace externo que aparezca se ofrece a título informativo y no implica relación con el sitio enlazado.',
+        text: 'El diseño de la web y de la aplicación, su código fuente, textos, iconos, gráficos y demás elementos propios están protegidos por la normativa de propiedad intelectual e industrial y pertenecen a su titular. El código fuente se publica en un repositorio público de GitHub; esa publicación no implica, salvo que se indique expresamente una licencia, cesión o autorización de explotación comercial. Las marcas y contenidos de terceros citados pertenecen a sus respectivos titulares.',
       },
-      { t: 'h', text: '7. Legislación aplicable y jurisdicción' },
       {
         t: 'p',
-        text: 'Estas condiciones se rigen por la legislación española. Para cualquier controversia serán competentes los juzgados y tribunales que correspondan conforme a la normativa aplicable.',
+        text: 'Queda prohibida la reproducción, distribución, comunicación pública o transformación no autorizada de esos contenidos.',
+      },
+      { t: 'h', text: '6. Exclusión de responsabilidad' },
+      {
+        t: 'p',
+        text: 'No se garantiza la disponibilidad ininterrumpida de la web ni la ausencia de errores. Tampoco se garantiza la exactitud de las jugadas que cree el usuario ni su idoneidad para una competición concreta. El uso de la aplicación no sustituye el criterio técnico del entrenador.',
+      },
+      { t: 'h', text: '7. Enlaces externos' },
+      {
+        t: 'p',
+        text: 'El sitio puede incluir enlaces a servicios de terceros (por ejemplo, Stripe o GitHub). No nos hacemos responsables de sus contenidos o políticas de privacidad. La compra se rige además por las condiciones que Stripe muestra en su pasarela.',
+      },
+      { t: 'h', text: '8. Legislación aplicable y jurisdicción' },
+      {
+        t: 'p',
+        text: 'Estas condiciones se rigen por la legislación española. Para cualquier controversia con consumidores serán competentes los juzgados y tribunales que la ley determine; cuando el usuario sea consumidor, no se le priva de la protección que le otorgan las normas imperativas de su país de residencia.',
       },
     ],
   },
   {
     id: 'licencia',
     title: 'Licencia de uso y créditos',
-    summary: 'Qué puedes hacer con la aplicación, qué no, y de dónde salen sus contenidos.',
+    summary: 'Alcance de la licencia de FlagPlays, usos permitidos y créditos de contenidos.',
     updated: LEGAL_UPDATED,
     blocks: [
       { t: 'h', text: '1. Licencia de uso' },
       {
         t: 'p',
-        text: 'Se concede una licencia de uso, personal, no exclusiva e intransferible para usar FlagPlays con fines deportivos, formativos o de entrenamiento. La licencia no comprende la explotación comercial de la aplicación por parte del usuario.',
+        text: 'La compra de FlagPlays otorga al comprador una licencia personal, no exclusiva e intransferible para usar la aplicación con fines deportivos, formativos o de entrenamiento, sin limitación territorial. La licencia es perpetua para la versión adquirida y las actualizaciones que se publiquen, no tiene suscripción y no da derecho a reembolso una vez iniciada la descarga, sin perjuicio de los derechos por falta de conformidad y de lo previsto en los términos y condiciones.',
       },
-      { t: 'h', text: '2. Código abierto' },
+      { t: 'h', text: '2. Uso permitido' },
       {
         t: 'p',
-        text: 'El código fuente está publicado en ' +
-          LEGAL_TITULAR.repo +
-          '. Puede consultarse, modificarse y reutilizarse conforme a la licencia que figure en ese repositorio, conservando los avisos de autoría y licencia.',
+        text: 'Puedes instalar y usar la aplicación en tus dispositivos y en los del equipo o club para el que trabajas, y exportar las jugadas para tu uso deportivo o formativo. Puedes hacer copias de seguridad de tus datos.',
       },
       { t: 'h', text: '3. Qué no está permitido' },
       {
         t: 'ul',
         items: [
-          'Redistribuir la aplicación o comercializarla fuera de los canales oficiales.',
-          'Retirar los avisos de autoría o de licencia.',
-          'Presentar el proyecto como un producto propio.',
+          'Vender, alquilar, ceder o redistribuir la aplicación o las licencias a terceros fuera de tu equipo.',
+          'Publicar la aplicación como un producto propio o retirar los avisos de autoría, licencia o marca.',
+          'Usar la aplicación para actividades ilícitas o explotarla comercialmente sin autorización escrita del titular.',
+          'Eludir los límites técnicos o los controles de acceso de la web de venta.',
         ],
       },
-      { t: 'h', text: '4. Créditos y contenidos de terceros' },
+      { t: 'h', text: '4. Código fuente' },
+      {
+        t: 'p',
+        text: 'El código fuente se publica en ' + T.repo + ' a efectos de transparencia. Salvo que el repositorio contenga una licencia expresa que indique otra cosa, esa publicación no concede derechos de uso, modificación ni redistribución distintos de los necesarios para usar la aplicación conforme a estos términos.',
+      },
+      { t: 'h', text: '5. Créditos y contenidos de terceros' },
       {
         t: 'ul',
         items: [
@@ -264,28 +268,32 @@ export const LEGAL_DOCS = [
           'Las denominaciones de sistemas de juego y de organizaciones deportivas que puedan citarse pertenecen a sus titulares y se usan con finalidad descriptiva.',
         ],
       },
-      { t: 'h', text: '5. Soporte' },
+      { t: 'h', text: '6. Soporte' },
       {
         t: 'p',
-        text: 'Las dudas, incidencias y sugerencias se atienden a través de ' + LEGAL_TITULAR.support + '.',
+        text: 'Las dudas, incidencias y sugerencias se atienden en ' + T.email + '. El soporte procura responder en un plazo razonable dentro de los días hábiles.',
       },
     ],
   },
   {
     id: 'datos-play',
     title: 'Seguridad de los datos (Google Play)',
-    summary: 'Declaración de datos que se corresponde con lo que se publica en la ficha de Play.',
+    summary: 'Declaración de datos de la aplicación Android que se corresponde con lo publicado en la ficha de Play.',
     updated: LEGAL_UPDATED,
     blocks: [
       { t: 'h', text: 'Resumen para la ficha de Play' },
       {
         t: 'ul',
         items: [
-          'No se recogen datos personales.',
-          'No se comparten datos con terceros.',
-          'Todos los datos se guardan en el dispositivo.',
-          'No se solicita acceso a Internet en Android.',
+          'La aplicación no recoge datos personales.',
+          'La aplicación no comparte datos con terceros.',
+          'Todos los datos de la aplicación se guardan en el dispositivo.',
+          'La aplicación Android no solicita acceso a Internet.',
         ],
+      },
+      {
+        t: 'note',
+        text: 'Alcance: esta declaración se refiere únicamente a la aplicación para Android distribuida en Google Play. La compra de la licencia en la web y el tratamiento de datos asociado se describen en la política de privacidad; la aplicación no realiza esas compras ni accede a esos datos.',
       },
       { t: 'h', text: 'Datos a los que accede' },
       {

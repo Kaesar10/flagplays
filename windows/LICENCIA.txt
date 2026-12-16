@@ -1,28 +1,47 @@
-FlagPlays — Pizarra y libreta de jugadas de flag football
+FlagPlays — Licencia de uso
 ==========================================================
 
-Copyright (c) 2026 FlagPlays. Todos los derechos reservados.
+Copyright (c) 2026 César Enrique Frías Ramos. Todos los derechos reservados.
 
-Este programa se distribuye GRATIS para uso personal y de equipo (entrenadores,
-jugadores y clubes). Puedes instalarlo y usarlo en los ordenadores que quieras y
-pasárselo a quien quieras, siempre que no lo vendas ni lo incluyas en un producto
-de pago sin permiso.
+FlagPlays es un producto de pago. La compra de una licencia en
+https://flagplays.onrender.com otorga al comprador una licencia personal, no
+exclusiva e intransferible para usar la aplicación con fines deportivos,
+formativos o de entrenamiento, sin limitación territorial. La licencia es
+perpetua para la versión adquirida y las actualizaciones que se publiquen, no
+tiene suscripción y no genera cargos periódicos.
 
-No se permite:
-  - vender este programa ni cobrar por su distribución;
-  - modificar el ejecutable y redistribuirlo con otro nombre;
-  - quitar los avisos de autoría.
+No está permitido:
+  - vender, alquilar, ceder o redistribuir la aplicación o las licencias a
+    terceros fuera de tu equipo;
+  - publicar la aplicación como un producto propio;
+  - quitar los avisos de autoría, licencia o marca;
+  - usar la aplicación para actividades ilícitas ni explotarla comercialmente
+    sin autorización escrita del titular.
 
-El programa se ofrece TAL CUAL, sin garantía de ningún tipo. No se garantiza que
-funcione sin errores ni que sirva para un fin concreto. En ningún caso el autor
-será responsable de daños derivados del uso del programa, incluida la pérdida de
-las jugadas guardadas (haz copias de seguridad exportando la libreta a JSON).
+El código fuente se publica en https://github.com/Kaesar10/flagplays a efectos
+de transparencia. Salvo que el repositorio contenga una licencia expresa que
+indique otra cosa, esa publicación no concede derechos de uso, modificación ni
+redistribución distintos de los necesarios para usar la aplicación conforme a
+los términos.
 
-Tus datos son tuyos: todo se guarda en tu ordenador
-(%LOCALAPPDATA%\FlagPlays) y no se envía nada a ningún servidor.
+Garantía legal: se aplica la garantía legal de conformidad que corresponda a
+los consumidores. Las condiciones completas de compra, entrega inmediata,
+desistimiento, privacidad y aviso legal están en:
+  https://flagplays.onrender.com/docs/terminos.html
+  https://flagplays.onrender.com/docs/privacidad.html
+  https://flagplays.onrender.com/docs/aviso-legal.html
+Contacto y soporte: kaesar10@gmail.com
 
-Marcas: NFL FLAG y USA Flag son marcas de sus propietarios. Este programa no está
-afiliado, patrocinado ni respaldado por la NFL ni por ninguna liga.
+Tus datos son tuyos: las jugadas se guardan en tu dispositivo y la aplicación
+no recopila datos ni envía tu contenido a ningún servidor.
 
-Icono y tipografías: las fuentes son las del sistema; las métricas de Helvetica
-usadas para generar los PDF provienen de las métricas AFM públicas de Adobe.
+El programa se ofrece, en lo no cubierto por normas imperativas, TAL CUAL y sin
+garantía de ausencia de errores. Exporta copias de tu libreta para no perder
+tus jugadas.
+
+Marcas: NFL FLAG y USA Flag son marcas de sus propietarios. Este programa no
+está afiliado, patrocinado ni respaldado por la NFL ni por ninguna liga.
+
+Icono y tipografías: las fuentes son las del sistema; las métricas de
+Helvetica usadas para generar los PDF provienen de las métricas AFM públicas
+de Adobe.

@@ -23,9 +23,12 @@ Servicio web Node **sin dependencias** (`npm install` no hace nada). El servidor
 
 ## Cómo funciona el pago y la entrega
 
-1. `POST /api/checkout` crea una Checkout Session **live** con el `price_...` que fija el servidor
+1. `POST /api/checkout` exige cuerpo `{"acepta":true}` (si falta, responde 400 y no llama a Stripe).
+   Con él crea una Checkout Session **live** con el `price_...` que fija el servidor
    (`STRIPE_PRICE_ID`, 29 € pago único). Ignora cualquier precio que mande el cliente. Añade
-   `metadata[producto]=flagplays`.
+   `metadata[producto]=flagplays`, `metadata[acepta_terminos]=si`,
+   `metadata[suministro_inmediato]=si`, `metadata[fecha_aceptacion]` y un
+   `custom_text[submit][message]` que recuerda la renuncia al desistimiento antes de pagar.
 2. `success_url` = `BASE_URL + /landing/gracias.html?session_id={CHECKOUT_SESSION_ID}`;
    `cancel_url` = `BASE_URL + /landing/#precios`. Stripe sustituye el marcador por la sesión real.
 3. La página de gracias arranca en **«Verificando tu compra…»** y sin descargas visibles. Llama a
@@ -45,6 +48,24 @@ Si un cliente pierde su pestaña de descarga, puedes volver a darle acceso busca
 `cs_live_...` en Stripe y abriendo:
 `https://flagplays.onrender.com/landing/gracias.html?session_id=cs_live_...`
 No se envía ningún correo automático (el flujo actual es pago → página de gracias).
+
+## Textos legales y consentimiento de compra
+
+- Fuente única en español: `src/legal-texts.js`; inglés: `src/legal-texts-en.js` (mismos documentos,
+  mismo orden y mismos tipos de bloque). Tras editarlos hay que ejecutar
+  `node tools/build-legal-docs.mjs`, que regenera `docs/*.html`, `docs/en/*.html` y
+  `docs/legal.json`. `tests/legal.mjs` comprueba estructura, datos del titular y paridad ES/EN.
+- Fecha de vigencia: **16 de diciembre de 2026**. Titular publicado: César Enrique Frías Ramos,
+  NIF 79203555L, C/ Picador José Morales Chocolate 25, 41800 Sanlúcar la Mayor (Sevilla), España,
+  kaesar10@gmail.com. La licencia del ZIP/instalador (`windows/LICENCIA.txt`) ya no dice que sea
+  gratis ni prohíbe la venta: es coherente con la licencia de pago.
+- La landing exige dos casillas separadas antes de habilitar «Comprar»: aceptar condiciones +
+  privacidad, y solicitar el suministro inmediato reconociendo la pérdida del desistimiento de 14
+  días una vez iniciada la descarga (art. 103.m TRLGDCU). `landing.js` envía `acepta: true` solo
+  cuando ambas están marcadas. El servidor rechaza el checkout sin ese consentimiento.
+- El texto para la app (primer arranque / menú) vive en `src/terms.js`; `TERMS_VERSION` subió a 4
+  para volver a pedir aceptación. Al cambiar textos legales, sube también esa versión.
+- Los textos son una base técnica y de producto; no sustituyen la revisión de un abogado.
 
 ## Binarios publicados
 
@@ -81,9 +102,10 @@ pruebas locales apunten a un Stripe falso.
 ## Comprobaciones hechas contra producción
 
 - `GET /landing/` → 200 con la versión actual (FAQ y enlaces legales nuevos).
-- `POST /api/checkout` → 200 con URL de Stripe; la sesión devuelta tiene `success_url` y
-  `cancel_url` públicas, importe 2900 EUR y `metadata.producto=flagplays`. La sesión de prueba se
-  expiró sin cobrar nada.
+- `POST /api/checkout` sin `acepta` → 400. Con `{"acepta":true}` → 200 con URL de Stripe; la
+  sesión devuelta tiene `success_url` y `cancel_url` públicas, importe 2900 EUR,
+  `metadata.producto=flagplays`, `metadata[acepta_terminos]`, `metadata[suministro_inmediato]`,
+  fecha de aceptación y el mensaje de desistimiento. La sesión de prueba se expiró sin cobrar nada.
 - `GET /api/compra` con esa sesión impagada → `{"pagado":false}`; con un id inexistente → 404.
 - Webhook firmado con el `whsec_` real y evento inocuo → 200; sin firma → 400.
 - `GET /.env`, `/dist/FlagPlays.apk`, `/pagos.log` → 404.
@@ -93,8 +115,9 @@ pruebas locales apunten a un Stripe falso.
 ```bash
 npm test                                   # 28 ficheros, todos en verde
 node qa/flagplays-pago-qa.mjs              # arranque, webhook, etc.
-node qa/flagplays-entrega-qa.mjs           # 29 comprobaciones con un Stripe FALSO: pagada/impagada,
-                                           # firma, descargas reales, /.env, /dist, success_url...
+node qa/flagplays-entrega-qa.mjs           # 34 comprobaciones con un Stripe FALSO: pagada/impagada,
+                                           # firma, descargas reales, casillas, /.env, /dist, success_url...
+node tests/legal.mjs                       # 198 comprobaciones de textos legales publicados ES/EN
 ```
 
 `qa/flagplays-entrega-qa.mjs` no toca Stripe real: usa `STRIPE_API_BASE` para apuntar a un Stripe

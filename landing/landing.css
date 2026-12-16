@@ -301,8 +301,8 @@ body {
 }
 
 .btn:disabled {
-  cursor: progress;
-  opacity: .7;
+  cursor: not-allowed;
+  opacity: .55;
   filter: none;
 }
 
@@ -322,6 +322,13 @@ body {
 .btn-primario:hover {
   background: linear-gradient(180deg, #b8ff4d, #93f000);
   box-shadow: 0 16px 34px -12px var(--sombra-acento);
+}
+
+.btn-primario:disabled,
+.btn-primario:disabled:hover {
+  background: linear-gradient(180deg, #3a6a2b, #2c5420);
+  color: #c1d1c5;
+  box-shadow: none;
 }
 
 .btn-secundario {
@@ -694,6 +701,47 @@ body {
   width: 100%;
   padding: 15px 24px;
   font-size: 1.05rem;
+}
+
+.consentimiento-compra {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 16px;
+  text-align: left;
+}
+
+.consentimiento {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 10px;
+  align-items: start;
+  color: var(--texto-tenue);
+  font-size: .9rem;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.consentimiento input {
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: var(--acento);
+  cursor: pointer;
+}
+
+.consentimiento input:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+.consentimiento a {
+  color: var(--acento);
+}
+
+.consentimiento strong {
+  color: var(--texto);
+  font-weight: 600;
 }
 
 .estado-pago {

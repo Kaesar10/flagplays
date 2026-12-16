@@ -19,7 +19,7 @@ try {
   const r = await fetch(`http://127.0.0.1:${port}/api/checkout`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: '{}',
+    body: JSON.stringify({ acepta: true }),
   });
   const text = await r.text();
   console.log('CHECKOUT_STATUS', r.status);

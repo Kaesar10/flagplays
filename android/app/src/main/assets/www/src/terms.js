@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 import { getLang } from './i18n.js';
 
 /** Si cambias los términos, sube este número: volverá a pedir la aceptación. */
-export const TERMS_VERSION = 3;
+export const TERMS_VERSION = 4;
 
 const STORAGE_KEY = 'flagplays.terms.v1';
 
@@ -16,33 +16,33 @@ const STORAGE_KEY = 'flagplays.terms.v1';
  */
 export const TERMS_PARAGRAPHS = [
   'FlagPlays es una aplicación para diseñar, guardar y exportar jugadas de flag football. La instalación, el acceso o el uso de la aplicación implican la aceptación de estos términos en su versión vigente. Si no estás de acuerdo con ellos, no uses la aplicación.',
-  'Se concede una licencia de uso personal, no exclusiva e intransferible para utilizar la aplicación con fines deportivos, formativos o de entrenamiento, en cualquier equipo, club, escuela o usuario particular, sin limitación territorial.',
-  'La aplicación se distribuye a través de sus canales oficiales. El precio, la forma de pago y las condiciones de compra, si procede, son las que se muestren en el canal de distribución correspondiente en el momento de la adquisición.',
-  'La aplicación se distribuye como software libre. El código fuente está publicado en el repositorio público del proyecto y puede consultarse, modificarse y reutilizarse conforme a la licencia que figure en él, conservando los avisos de autoría y de licencia.',
-  'El usuario se compromete a hacer un uso lícito y diligente de la aplicación: no utilizarla para actividades ilícitas, no presentarla como un producto propio y no redistribuirla con fines comerciales.',
-  'La aplicación se encuentra en fase de desarrollo activo. Puede contener errores, cambiar funciones o incorporar mejoras sin previo aviso, y no se garantiza la disponibilidad permanente de todas las funciones.',
+  'El titular de FlagPlays es César Enrique Frías Ramos, NIF 79203555L, con domicilio en C/ Picador José Morales Chocolate 25, 41800 Sanlúcar la Mayor (Sevilla), España. Correo de contacto y soporte: kaesar10@gmail.com.',
+  'La compra otorga una licencia personal, no exclusiva e intransferible para utilizar la aplicación con fines deportivos, formativos o de entrenamiento, sin limitación territorial. La licencia no comprende la reventa, redistribución ni explotación comercial. El código fuente se publica en GitHub a efectos de transparencia; salvo licencia expresa, esa publicación no concede derechos distintos de los necesarios para usar la aplicación conforme a estos términos.',
+  'La licencia cuesta 29,00 euros, en un único pago y sin suscripción. El importe total y los impuestos aplicables se muestran antes de confirmar el pago, que se tramita en Stripe. La compra queda formalizada cuando Stripe confirma el pago y se entrega de forma inmediata mediante descarga.',
+  'FlagPlays es contenido digital. Antes de pagar debes marcar una casilla separada solicitando el suministro inmediato y reconociendo que, una vez iniciada la descarga, pierdes el derecho de desistimiento de 14 días naturales. Si aún no has descargado, puedes desistir escribiendo a kaesar10@gmail.com. Esta renuncia no afecta a los derechos por falta de conformidad.',
+  'El usuario se compromete a hacer un uso lícito y diligente de la aplicación: no utilizarla para actividades ilícitas, no presentarla como un producto propio, no cederla fuera de su equipo y no retirar los avisos de autoría o licencia.',
+  'La aplicación está en fase de desarrollo activo. Puede contener errores, cambiar funciones o incorporar mejoras. La licencia es perpetua para la versión adquirida y las actualizaciones que se publiquen, sin garantía de disponibilidad ininterrumpida de servicios ajenos a la aplicación.',
   'Las jugadas, formaciones, rutas y notas que crees son tuyas. Se guardan exclusivamente en tu dispositivo y no se transmiten a ningún servidor. Eres responsable de conservar copias de seguridad mediante las exportaciones disponibles.',
-  'El nombre, el diseño, los textos, los iconos y el código de la aplicación pertenecen al proyecto FlagPlays. Las denominaciones de sistemas de juego u organizaciones deportivas que puedan citarse pertenecen a sus titulares y se usan con finalidad descriptiva; esta aplicación no está afiliada ni respaldada por ellas.',
-  'La aplicación se ofrece «tal cual» y «según disponibilidad», sin garantía de funcionamiento ininterrumpido ni de ausencia de errores. En la medida permitida por la ley, no se responde de daños indirectos, de la pérdida de datos derivada de un borrado o de un fallo del dispositivo, ni de las decisiones deportivas tomadas a partir de las jugadas diseñadas con la aplicación.',
-  'Estos términos pueden actualizarse para reflejar cambios en la aplicación o en la normativa aplicable. La versión vigente es la que muestra la aplicación y, si la modificación es sustancial, se volverá a solicitar su aceptación.',
-  'Estas condiciones se rigen por la legislación española. Cualquier controversia se someterá a los juzgados y tribunales competentes conforme a la normativa aplicable, respetando los derechos que la ley reconoce al consumidor.',
-  'Para usar la aplicación debes leer y aceptar estos términos y la política de privacidad:',
+  'La aplicación se ofrece con la garantía legal de conformidad aplicable a los consumidores. En lo no cubierto por normas imperativas, se ofrece «tal cual» y no se responde de daños indirectos, de la pérdida de datos por borrado o fallo del dispositivo ni de las decisiones deportivas tomadas a partir de las jugadas.',
+  'El nombre, el diseño, los textos, los iconos y el código de la aplicación pertenecen a su titular. Las marcas de terceros pertenecen a sus titulares y se usan con finalidad descriptiva; esta aplicación no está afiliada ni respaldada por ninguna organización deportiva.',
+  'Estos términos pueden actualizarse para reflejar cambios en la aplicación o en la normativa. La versión vigente es la que muestra la aplicación. Se rigen por la legislación española y, para consumidores, por los juzgados y tribunales que determine la ley.',
+  'Para usar la aplicación debes leer y aceptar estos términos y la política de privacidad. Podrás consultar los textos completos, incluido el aviso legal, en la propia aplicación y en la web.',
 ];
 
 /** Términos en inglés (mismo contenido y orden que los de español). */
 export const TERMS_PARAGRAPHS_EN = [
   'FlagPlays is an application for designing, saving and exporting flag football plays. Installing, accessing or using the application implies acceptance of these terms in their current version. If you do not agree with them, do not use the application.',
-  'A personal, non-exclusive and non-transferable licence of use is granted to use the application for sports, educational or coaching purposes, in any team, club, school or individual user, without territorial restriction.',
-  'The application is distributed through its official channels. The price, payment method and purchase conditions, where applicable, are those shown by the corresponding distribution channel at the time of purchase.',
-  'The application is distributed as open-source software. The source code is published in the project’s public repository and may be viewed, modified and reused under the licence stated there, keeping the authorship and licence notices.',
-  'The user undertakes to make lawful and diligent use of the application: not to use it for unlawful activities, not to present it as their own product and not to redistribute it for commercial purposes.',
-  'The application is under active development. It may contain errors, change features or receive improvements without prior notice, and permanent availability of every feature is not guaranteed.',
+  'The owner of FlagPlays is César Enrique Frías Ramos, NIF 79203555L, with address at C/ Picador José Morales Chocolate 25, 41800 Sanlúcar la Mayor (Seville), Spain. Contact and support email: kaesar10@gmail.com.',
+  'A purchase grants a personal, non-exclusive and non-transferable licence to use the application for sports, educational or coaching purposes, without territorial restriction. The licence does not cover resale, redistribution or commercial exploitation. The source code is published on GitHub for transparency; unless an express licence states otherwise, that publication grants no rights beyond those necessary to use the application under these terms.',
+  'The licence costs EUR 29.00, in a single payment and without a subscription. The total amount and any applicable taxes are shown before payment is confirmed; payment is processed by Stripe. The purchase is formalised when Stripe confirms payment and is delivered immediately by download.',
+  'FlagPlays is digital content. Before paying you must tick a separate box requesting immediate supply and acknowledging that, once the download has begun, you lose your 14-day right of withdrawal. If you have not downloaded yet, you may withdraw by writing to kaesar10@gmail.com. This waiver does not affect your rights for lack of conformity.',
+  'The user undertakes to make lawful and diligent use of the application: not to use it for unlawful activities, not to present it as their own product, not to transfer it outside their team and not to remove authorship or licence notices.',
+  'The application is under active development. It may contain errors, change features or receive improvements. The licence is perpetual for the version purchased and the updates that are published, without any guarantee of uninterrupted availability of services outside the application.',
   'The plays, formations, routes and notes you create belong to you. They are stored only on your device and are not transmitted to any server. You are responsible for keeping backup copies using the available exports.',
-  'The application’s name, design, texts, icons and source code belong to the FlagPlays project. Play-system names or sports organisations that may be mentioned belong to their owners and are used descriptively; this application is not affiliated with or endorsed by them.',
-  'The application is provided “as is” and “as available”, without warranty of uninterrupted operation or freedom from errors. To the extent permitted by law, no liability is accepted for indirect damages, for loss of data resulting from deletion or device failure, or for sporting decisions made on the basis of plays designed with the application.',
-  'These terms may be updated to reflect changes in the application or in applicable regulations. The version in force is the one shown by the application and, where the change is substantial, acceptance will be requested again.',
-  'These conditions are governed by Spanish law. Any dispute will be submitted to the competent courts and tribunals under applicable regulations, respecting the rights granted to consumers by law.',
-  'To use the application you must read and accept these terms and the privacy policy:',
+  'The application is offered with the statutory warranty of conformity applicable to consumers. To the extent not covered by mandatory rules, it is provided “as is” and we are not liable for indirect damage, loss of data resulting from deletion or device failure, or sporting decisions made on the basis of the plays.',
+  'The application’s name, design, texts, icons and source code belong to their owner. Third-party trademarks belong to their respective owners and are used descriptively; this application is not affiliated with or endorsed by any sports organisation.',
+  'These terms may be updated to reflect changes in the application or in applicable law. The version in force is the one shown by the application. They are governed by Spanish law and, for consumers, by the courts and tribunals determined by law.',
+  'To use the application you must read and accept these terms and the privacy policy. You can consult the full texts, including the legal notice, in the application itself and on the website.',
 ];
 
 /** Condición que hay que marcar para aceptar (inglés). */
