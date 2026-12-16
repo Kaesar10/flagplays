@@ -91,7 +91,7 @@ No se envía ningún correo automático (el flujo actual es pago → página de 
 - **Créditos de fotos CC** visibles bajo la galería y en el pie (`#creditos`), con enlaces a las
   fuentes y licencias; también figuran en el documento de licencia. Antes faltaban: es obligatorio
   por las licencias CC BY / BY-SA.
-- **Logo nuevo**: banderín verde con botón de play en negativo y ruta azul sobre squircle oscuro
+- **Logo nuevo**: bandera verde con mástil y balón de fútbol americano naranja con cordones, sobre squircle oscuro
   (`landing/logo.svg`, SVG vectorial con título y descripción). Se usa en cabecera, pie, gracias y
   favicon, y tiene una **sección de marca propia** (`.marca`, entre funcionalidades y precios) con
   el logo a 260 px de escritorio / 160–190 px en móvil. La imagen Open Graph se regeneró con él.
