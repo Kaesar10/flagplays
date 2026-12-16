@@ -13,6 +13,11 @@
   desplegó solo en los primeros minutos y hubo que lanzar el deploy a mano (`deployServer` de la
   API GraphQL). Tras cada `git push` a `main`, mira **Render → Deploys**; si no aparece solo, usa
   **Manual Deploy → Deploy latest commit**.
+- **Rutas públicas**: `GET /` sirve la **landing de venta** (`landing/index.html`, con
+  `<base href="/landing/">` para que carguen sus CSS/imágenes también desde la raíz). `GET /landing/`
+  sirve la misma landing. La **app** está en `GET /index.html` y es la que carga el iframe de la
+  demo (`<iframe src="/index.html" loading="lazy">`); su `manifest.webmanifest` ya usa
+  `start_url: "./index.html"`. No volver a poner el iframe en `/` o se produciría un bucle.
 
 Servicio web Node **sin dependencias** (`npm install` no hace nada). El servidor escucha en
 `process.env.PORT` (fallback local 5173), en `0.0.0.0`, y carga él mismo el `.env` local.

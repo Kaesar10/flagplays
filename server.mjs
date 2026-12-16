@@ -510,8 +510,11 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    // La raíz pública es la landing de venta. La app (la demo del iframe) vive en
+    // /index.html; el manifest PWA ya usa start_url "./index.html".
     let staticPath = pathname;
-    if (staticPath.endsWith('/')) staticPath += 'index.html';
+    if (staticPath === '/') staticPath = '/landing/index.html';
+    else if (staticPath.endsWith('/')) staticPath += 'index.html';
     const target = normalize(join(ROOT, staticPath));
     if (!target.startsWith(ROOT.endsWith(sep) ? ROOT : ROOT + sep)) {
       res.writeHead(403).end('403');
