@@ -91,6 +91,10 @@ No se envía ningún correo automático (el flujo actual es pago → página de 
 - **Créditos de fotos CC** visibles bajo la galería y en el pie (`#creditos`), con enlaces a las
   fuentes y licencias; también figuran en el documento de licencia. Antes faltaban: es obligatorio
   por las licencias CC BY / BY-SA.
+- **Logo nuevo**: banderín verde con botón de play en negativo y ruta azul sobre squircle oscuro
+  (`landing/logo.svg`, SVG vectorial con título y descripción). Se usa en cabecera, pie, gracias y
+  favicon, y tiene una **sección de marca propia** (`.marca`, entre funcionalidades y precios) con
+  el logo a 260 px de escritorio / 160–190 px en móvil. La imagen Open Graph se regeneró con él.
 - Accesibilidad: `<main id="contenido">`, enlace «Saltar al contenido», foco visible, alt en
   imágenes, `aria-hidden` en decorativos, `loading="lazy"` en imágenes/iframe, `prefers-reduced-motion`
   respetado, `scroll-margin-top` para anclas y layout sin scroll horizontal a 320–1440 px.
@@ -149,7 +153,7 @@ node qa/flagplays-pago-qa.mjs              # arranque, webhook, etc.
 node qa/flagplays-entrega-qa.mjs           # 36 comprobaciones con un Stripe FALSO: pagada/impagada,
                                            # firma, descargas reales, casillas, /.env, /dist, success_url...
 node tests/legal.mjs                       # 198 comprobaciones de textos legales publicados ES/EN
-node tests/landing.mjs                     # 45 comprobaciones de estructura/assets/créditos de la landing
+node tests/landing.mjs                     # 47 comprobaciones de estructura/assets/créditos/logo
 ```
 
 `qa/flagplays-entrega-qa.mjs` no toca Stripe real: usa `STRIPE_API_BASE` para apuntar a un Stripe

@@ -23,6 +23,9 @@ ok(/rel="canonical" href="https:\/\/flagplays\.onrender\.com\/"/.test(html), 'UR
 ok(/property="og:image" content="https:\/\/flagplays\.onrender\.com\/landing\/img\/og-flagplays\.jpg"/.test(html), 'imagen Open Graph declarada');
 ok(fs.existsSync(path.join(root, 'landing/img/og-flagplays.jpg')), 'la imagen Open Graph existe');
 ok(/rel="icon" href="logo\.svg"/.test(html), 'favicon declarado');
+ok(/class="marca"/.test(html) && /id="titulo-marca"/.test(html) && /<img src="logo\.svg"[^>]+width="260"/.test(html), 'sección de marca con el logo en grande');
+const logo = leer('landing/logo.svg');
+ok(/viewBox="0 0 512 512"/.test(logo) && /id="fp-tela"/.test(logo) && /<desc/.test(logo), 'logo nuevo: banderín con play, ruta y descripción accesible');
 
 // La demo no puede tapar la app con el modal de términos, pero la app normal sí debe seguir pidiéndolos.
 ok(/<iframe src="\/index\.html\?demo=1" title="Demo interactiva de FlagPlays" loading="lazy"><\/iframe>/.test(html), 'iframe de demo en modo demo y carga diferida');
