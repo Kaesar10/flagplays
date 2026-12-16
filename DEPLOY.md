@@ -72,6 +72,30 @@ No se envía ningún correo automático (el flujo actual es pago → página de 
   para volver a pedir aceptación. Al cambiar textos legales, sube también esa versión.
 - Los textos son una base técnica y de producto; no sustituyen la revisión de un abogado.
 
+## Landing (v2)
+
+- `landing/index.html` + `landing.css` + `landing.js`: nueva cabecera con CTA, hero con tipografía
+  display y chips flotantes, tira de confianza, demo sin modal, sección de 3 pasos, galería con
+  créditos, tarjetas optimizadas, precio, FAQ y pie completo con contacto, legal y créditos.
+- **La demo no muestra el diálogo de términos**: el iframe apunta a `/index.html?demo=1` y
+  `src/main.js` detecta `modoDemo` para no bloquear la vista (no guarda la aceptación). Abrir
+  `/index.html` sin `?demo=1` sigue mostrando el diálogo obligatorio.
+- **Tipografías autoalojadas** en `landing/fuentes/` (Inter variable + Barlow Condensed 600/700/800,
+  woff2 latino, OFL 1.1 con sus textos de licencia). No hay peticiones a Google Fonts.
+- **Imágenes optimizadas**: `landing/img/*.webp` (hero con variante 800w para móvil mediante
+  `srcset`; capturas de características en WebP de 600–800 px). `landing/img/og-flagplays.jpg`
+  (1200×630) es la imagen Open Graph. Los JPG originales de las fotos siguen en el repo para
+  procedencia/atribución.
+- **Créditos de fotos CC** visibles bajo la galería y en el pie (`#creditos`), con enlaces a las
+  fuentes y licencias; también figuran en el documento de licencia. Antes faltaban: es obligatorio
+  por las licencias CC BY / BY-SA.
+- Accesibilidad: `<main id="contenido">`, enlace «Saltar al contenido», foco visible, alt en
+  imágenes, `aria-hidden` en decorativos, `loading="lazy"` en imágenes/iframe, `prefers-reduced-motion`
+  respetado, `scroll-margin-top` para anclas y layout sin scroll horizontal a 320–1440 px.
+- Metadatos: canonical, Open Graph/Twitter, favicon SVG, apple-touch-icon, tema y color-scheme.
+- `landing/landing.js` añade barra de progreso de lectura, cabecera reactiva al scroll y reveal escalonado.
+  El botón de compra sigue dependiendo de las dos casillas de consentimiento.
+
 ## Binarios publicados
 
 La página de gracias enlaza estos tres ficheros, que **sí están en Git** (excepciones en
@@ -118,11 +142,12 @@ pruebas locales apunten a un Stripe falso.
 ## Pruebas locales
 
 ```bash
-npm test                                   # 28 ficheros, todos en verde
+npm test                                   # 29 ficheros, todos en verde (incluye tests/landing.mjs)
 node qa/flagplays-pago-qa.mjs              # arranque, webhook, etc.
-node qa/flagplays-entrega-qa.mjs           # 34 comprobaciones con un Stripe FALSO: pagada/impagada,
+node qa/flagplays-entrega-qa.mjs           # 36 comprobaciones con un Stripe FALSO: pagada/impagada,
                                            # firma, descargas reales, casillas, /.env, /dist, success_url...
 node tests/legal.mjs                       # 198 comprobaciones de textos legales publicados ES/EN
+node tests/landing.mjs                     # 41 comprobaciones de estructura/assets/créditos de la landing
 ```
 
 `qa/flagplays-entrega-qa.mjs` no toca Stripe real: usa `STRIPE_API_BASE` para apuntar a un Stripe

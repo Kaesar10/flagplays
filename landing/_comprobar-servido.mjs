@@ -1,13 +1,22 @@
 // Comprueba que el servidor sirve todos los recursos de la landing con 200.
-const BASE = 'http://127.0.0.1:5173';
+// Arranca antes `node server.mjs` (usa http://127.0.0.1:5173).
+const BASE = process.env.BASE || 'http://127.0.0.1:5173';
 const rutas = [
+  '/',
+  '/index.html',
   '/landing/index.html',
   '/landing/landing.css',
   '/landing/landing.js',
   '/landing/logo.svg',
-  '/landing/img/estadio.jpg',
-  '/landing/img/campo.jpg',
-  '/landing/img/flag-football.jpg',
+  '/landing/img/estadio.webp',
+  '/landing/img/estadio-800.webp',
+  '/landing/img/campo.webp',
+  '/landing/img/flag-football.webp',
+  '/landing/img/og-flagplays.jpg',
+  '/landing/fuentes/inter-latin.woff2',
+  '/landing/fuentes/barlow-condensed-800-latin.woff2',
+  '/docs/terminos.html',
+  '/docs/privacidad.html',
 ];
 
 let fallos = 0;

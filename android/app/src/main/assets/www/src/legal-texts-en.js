@@ -252,6 +252,7 @@ export const LEGAL_DOCS_EN = [
           'The font metrics used to generate PDFs come from Adobe’s public AFM metrics.',
           'The icons and graphics are our own, created for the application.',
           'Play-system names and sports organisations that may be mentioned belong to their owners and are used descriptively.',
+          'The landing page photographs are third-party works used with visible credit: “Miho on an American football field”, by nickgraywfu (Flickr, CC BY-SA 2.0); “Huntington Bank Stadium Aerial”, by Lectrician2 (Wikimedia Commons, CC BY-SA 4.0); and “Flag football champs crowned”, by USAG-Humphreys (Flickr, CC BY 2.0). They are shown resized, cropped and colour-adjusted; links to the sources and licences are in the website footer.',
         ],
       },
       { t: 'h', text: '6. Support' },

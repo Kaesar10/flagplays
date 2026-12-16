@@ -6,6 +6,14 @@
 const menosMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
 const bloques = document.querySelectorAll('.reveal');
 
+// Las rejillas entran escalonadas: cada tarjeta espera un poco más que la anterior.
+document.querySelectorAll('.grid, .flujo-grid').forEach((contenedor) => {
+  const hijos = [...contenedor.querySelectorAll('.reveal')];
+  hijos.forEach((hijo, indice) => {
+    hijo.style.setProperty('--reveal-delay', `${(indice % 3) * 70}ms`);
+  });
+});
+
 if (menosMovimiento.matches || !('IntersectionObserver' in window)) {
   bloques.forEach((bloque) => bloque.classList.add('visible'));
 } else {
@@ -31,6 +39,30 @@ if (menosMovimiento.matches || !('IntersectionObserver' in window)) {
     bloques.forEach((bloque) => bloque.classList.add('visible'));
   });
 }
+
+// ---------- Progreso de lectura y cabecera al hacer scroll ----------
+
+const barraProgreso = document.querySelector('.progreso');
+const cabecera = document.getElementById('topbar');
+let pendienteDePintar = false;
+
+function actualizarScrollUI() {
+  const recorrido = document.documentElement.scrollHeight - window.innerHeight;
+  const avance = recorrido > 0 ? Math.min(1, Math.max(0, window.scrollY / recorrido)) : 0;
+  if (barraProgreso) barraProgreso.style.transform = `scaleX(${avance})`;
+  if (cabecera) cabecera.classList.toggle('is-scrolled', window.scrollY > 8);
+}
+
+window.addEventListener('scroll', () => {
+  if (pendienteDePintar) return;
+  pendienteDePintar = true;
+  requestAnimationFrame(() => {
+    actualizarScrollUI();
+    pendienteDePintar = false;
+  });
+}, { passive: true });
+window.addEventListener('resize', actualizarScrollUI);
+actualizarScrollUI();
 
 // ---------- Contador del precio ----------
 // Mejora progresiva: el HTML ya trae el 29 escrito. Sólo si se puede

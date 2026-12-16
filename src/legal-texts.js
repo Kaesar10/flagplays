@@ -266,6 +266,7 @@ export const LEGAL_DOCS = [
           'Las métricas tipográficas usadas al generar los PDF provienen de las métricas AFM públicas de Adobe.',
           'Los iconos y gráficos son propios, generados para la aplicación.',
           'Las denominaciones de sistemas de juego y de organizaciones deportivas que puedan citarse pertenecen a sus titulares y se usan con finalidad descriptiva.',
+          'Las fotografías de la landing son obras de terceros usadas con su crédito visible: «Miho on an American football field», de nickgraywfu (Flickr, CC BY-SA 2.0); «Huntington Bank Stadium Aerial», de Lectrician2 (Wikimedia Commons, CC BY-SA 4.0); y «Flag football champs crowned», de USAG-Humphreys (Flickr, CC BY 2.0). Se muestran redimensionadas, recortadas y con ajustes de color; los enlaces a las fuentes y licencias están en el pie de la web.',
         ],
       },
       { t: 'h', text: '6. Soporte' },

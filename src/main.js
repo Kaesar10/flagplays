@@ -1445,10 +1445,14 @@ async function boot() {
 
   // Términos y condiciones: obligatorios la primera vez que se abre la app
   // (navegador, Windows y Android). Después solo desde el menú.
-  if (!isAccepted()) {
+  // En la demo incrustada en la landing (?demo=1) no se muestra el diálogo bloqueante:
+  // la propia landing avisa de que al usarla se aceptan los términos. La aceptación
+  // no se guarda, así que abrir la app normalmente seguirá pidiendo la casilla.
+  const modoDemo = new URLSearchParams(window.location.search).get('demo') === '1';
+  if (!isAccepted() && !modoDemo) {
     await ensureTermsAccepted();
-    if (getLang() === 'en') translateDom();
   }
+  if (getLang() === 'en') translateDom();
   onLangChange(() => {
     translateDom();
     scheduleRender({ library: true, field: true, inspector: true });

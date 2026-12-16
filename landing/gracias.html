@@ -47,9 +47,12 @@
 
     .gracias h1 {
       margin: 0 0 16px;
-      font-size: clamp(1.9rem, 4.2vw, 2.8rem);
-      line-height: 1.1;
-      letter-spacing: -.015em;
+      font-family: var(--display);
+      font-size: clamp(2.3rem, 5vw, 3.4rem);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: .005em;
+      text-wrap: balance;
     }
 
     .gracias-intro {
@@ -61,7 +64,10 @@
 
     .gracias h2 {
       margin: 0 0 30px;
-      font-size: clamp(1.3rem, 2.6vw, 1.6rem);
+      font-family: var(--display);
+      font-size: clamp(1.65rem, 3.2vw, 2.05rem);
+      font-weight: 700;
+      letter-spacing: .01em;
     }
 
     /* Las tarjetas reutilizan .grid figure de landing.css; aquí sólo
@@ -210,13 +216,13 @@
 </head>
 <body>
   <header class="topbar">
-    <span class="logo">
-      <img class="logo-icono" src="logo.svg" alt="" width="30" height="30" decoding="async">
+    <a class="logo" href="index.html" aria-label="FlagPlays · Inicio">
+      <img class="logo-icono" src="logo.svg" alt="" width="32" height="32" decoding="async">
       Flag<span>Plays</span>
-    </span>
+    </a>
     <nav class="nav">
       <a href="index.html#demo">Demo</a>
-      <a href="index.html#caracteristicas">Características</a>
+      <a href="index.html#caracteristicas">Funciones</a>
       <a href="index.html#precios">Precios</a>
       <a href="index.html#faq">FAQ</a>
     </nav>
@@ -310,16 +316,26 @@
   </main>
 
   <footer class="footer">
-    <p>
-      <img class="footer-icono" src="logo.svg" alt="" width="18" height="18" decoding="async">
-      © 2026 FlagPlays
-    </p>
+    <div class="footer-top">
+      <a class="logo footer-logo" href="index.html" aria-label="FlagPlays · Inicio">
+        <img class="logo-icono" src="logo.svg" alt="" width="32" height="32" decoding="async">
+        Flag<span>Plays</span>
+      </a>
+      <nav class="footer-nav" aria-label="Secciones del pie">
+        <a href="index.html#demo">Demo</a>
+        <a href="index.html#caracteristicas">Funciones</a>
+        <a href="index.html#precios">Precios</a>
+        <a href="index.html#faq">FAQ</a>
+      </nav>
+    </div>
+    <p class="footer-lema">La pizarra táctica de flag football. Diseña, anima, imprime y comparte tus jugadas.</p>
     <nav class="footer-legal" aria-label="Información legal">
       <a href="../docs/terminos.html">Términos y condiciones</a>
       <a href="../docs/privacidad.html">Privacidad</a>
       <a href="../docs/aviso-legal.html">Aviso legal</a>
       <a href="../docs/licencia.html">Licencia</a>
     </nav>
+    <p class="footer-copy">© 2026 FlagPlays · <a href="mailto:kaesar10@gmail.com">kaesar10@gmail.com</a></p>
   </footer>
 
   <noscript>
@@ -382,7 +398,7 @@
         pasos.hidden = true;
         selloOk.hidden = true;
         selloError.hidden = false;
-        caja.innerHTML = 'Si acabas de pagar y no ves tus descargas, vuelve a abrir el enlace de confirmación que te mostró Stripe o escríbenos desde el correo de tu recibo. ' +
+        caja.innerHTML = 'Si acabas de pagar y no ves tus descargas, vuelve a abrir el enlace de confirmación que te mostró Stripe o escríbenos a <a href="mailto:kaesar10@gmail.com">kaesar10@gmail.com</a>. ' +
           '<a href="index.html#precios">Volver a la página de compra</a>.';
       }
 
