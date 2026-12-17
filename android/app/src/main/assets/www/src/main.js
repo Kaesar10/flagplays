@@ -4,6 +4,7 @@ import { createEditor } from './editor.js';
 import { createLibrary, revelarJugadaEnLibreta } from './library.js';
 import { createInspector } from './inspector.js';
 import { createPlayback } from './playback.js';
+import { openView3D, isView3DOpen, closeView3D } from './view3d.js';
 import { icon } from './icons.js';
 import {
   h,
@@ -567,6 +568,26 @@ function updateSimResult(t) {
   banner.classList.toggle('in', done);
 }
 
+// ---------- vista 3D ----------
+function openView3DNow() {
+  const play = store.getPlay();
+  if (!play) {
+    toast('Abre una jugada para verla en 3D', 'info');
+    return;
+  }
+  openView3D({
+    play,
+    appearance: store.getAppearance(),
+    pauseMain: () => {
+      try {
+        playback.pause();
+      } catch {
+        /* noop */
+      }
+    },
+  });
+}
+
 // ---------- análisis ----------
 function openAnalysis() {
   const play = store.getPlay();
@@ -939,6 +960,7 @@ function openHelp() {
     ['Eliminar', 'Elimina los jugadores seleccionados', 'Supr'],
     ['Deshacer / Rehacer', 'Historial de la libreta', 'Ctrl + Z / Ctrl + Y'],
     ['Reproducir', 'Anima la jugada', 'Espacio'],
+  ['Ver en 3D', 'Abre la vista 3D con muñecos, balón y cámara (también graba vídeo)', '3'],
     ['Buscar', 'Enfoca el buscador de la libreta', 'Ctrl + F'],
     ['Ayuda', 'Este panel', '?'],
   ];
@@ -1156,6 +1178,7 @@ function openMainMenu(anchor) {
     { label: 'Imprimir muñequeras', icon: 'printer', onClick: openPrint },
     { label: 'Animar la jugada', icon: 'play', onClick: () => setMode('animate') },
     { label: 'Simular la jugada', icon: 'zap', onClick: () => setMode('sim') },
+    { label: 'Ver la jugada en 3D', icon: 'cube', hint: '3', onClick: openView3DNow },
     '-',
     {
       label: `Idioma: ${languageButtonLabel()}`,
@@ -1287,6 +1310,7 @@ function wireTopbar() {
   for (const b of document.querySelectorAll('#modeSeg .seg')) {
     b.addEventListener('click', () => setMode(b.dataset.mode));
   }
+  $('#view3dBtn')?.addEventListener('click', openView3DNow);
   $('#treeBtn')?.addEventListener('click', () => openTreeEditor(store));
   $('#analyzeBtn').addEventListener('click', openAnalysis);
   $('#exportBtn').addEventListener('click', (e) => exportMenu(e.currentTarget));
@@ -1316,8 +1340,8 @@ async function boot() {
   initNative({
     store,
     actions: {
-      hasOpenModal,
-      closeTopModal,
+      hasOpenModal: () => hasOpenModal() || isView3DOpen(),
+      closeTopModal: () => (isView3DOpen() ? (closeView3D(), true) : closeTopModal()),
       isMenuOpen,
       closeMenu,
       editor,
@@ -1404,6 +1428,16 @@ async function boot() {
     openLegalDialog({ docId: link.dataset.legalDoc });
   });
 
+  // Atajo 3: ver la jugada en 3D (si no se está escribiendo ni hay otro modal).
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '3' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const el = e.target;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable || el.tagName === 'SELECT')) return;
+    if (document.querySelector('.modal-backdrop, .tree-overlay, .section-overlay, .v3-overlay')) return;
+    e.preventDefault();
+    openView3DNow();
+  });
+
   // Atajos de sección: Ctrl+1 Jugadas, Ctrl+2 Rutas, Ctrl+3 Árbol, Ctrl+4 Muñequeras
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
@@ -1430,6 +1464,7 @@ async function boot() {
       openSection: (id) => openSection(id),
       action: (id) => {
         if (id === 'analyze') openAnalysis();
+        else if (id === 'view3d') openView3DNow();
         else if (id === 'export') exportMenu(document.getElementById('mobileNavBtn'));
         else if (id === 'inspector') openInspector('ofensiva');
         else if (id === 'terms') viewTerms();
@@ -1473,4 +1508,4 @@ boot().catch((err) => {
 });
 
 // Exponer para depuración
-window.FlagPlays = { store, editor, library, inspector, playback, setMode, openAnalysis, openTreeEditor, openSection, folders: { openFoldersEditor, isFoldersOpen }, terms: { ensureTermsAccepted, viewTerms, isAccepted, openTermsDialog } };
+window.FlagPlays = { store, editor, library, inspector, playback, setMode, openAnalysis, openView3D: openView3DNow, closeView3D, isView3DOpen, openTreeEditor, openSection, folders: { openFoldersEditor, isFoldersOpen }, terms: { ensureTermsAccepted, viewTerms, isAccepted, openTermsDialog } };

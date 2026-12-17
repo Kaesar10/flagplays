@@ -1,0 +1,204 @@
+// Vista 3D: cámara, proyección, muestreo de la jugada y muñecos articulados.
+import assert from 'node:assert/strict';
+import {
+  makeCamera,
+  projectPoint,
+  projectPoly,
+  fieldExtents,
+  createSampler,
+  buildRig,
+  RIG_H,
+  STRIDE_YD,
+} from '../src/view3d-math.js';
+import { createPlay, jugadoresFormacionBase } from '../src/model.js';
+
+let n = 0;
+const ok = (cond, msg) => {
+  assert.ok(cond, msg);
+  n += 1;
+  console.log('  ok', msg);
+};
+const finito = (p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
+
+// ---------- cámara y proyección ---------------------------------------------
+const cam = makeCamera({ yaw: 0, pitch: 20, dist: 20, target: { x: 0, y: 1, z: 5 } });
+ok(finito(cam.eye), 'la cámara tiene posición');
+ok(cam.eye.z < 5, 'con yaw 0 la cámara está detrás del objetivo');
+
+const W = 960;
+const H = 600;
+const centro = projectPoint(cam, { x: 0, y: 1, z: 5 }, W, H);
+ok(Math.abs(centro.x - W / 2) < 0.5 && Math.abs(centro.y - H / 2) < 0.5, 'el objetivo cae en el centro exacto de la pantalla');
+const suelo = projectPoint(cam, { x: 0, y: 0, z: 5 }, W, H);
+ok(suelo.y > centro.y, 'el suelo queda por debajo del objetivo');
+const arriba = projectPoint(cam, { x: 0, y: 3, z: 5 }, W, H);
+ok(arriba.y < centro.y, 'la altura sube en pantalla');
+const derecha = projectPoint(cam, { x: 3, y: 1, z: 5 }, W, H);
+ok(derecha.x > centro.x, '+x del campo es la derecha de la pantalla');
+const lejos = projectPoint(cam, { x: 0, y: 1, z: 15 }, W, H);
+ok(lejos.depth > centro.depth, 'lo lejano tiene más profundidad');
+ok(lejos.scale < centro.scale, 'lo lejano se ve más pequeño');
+const detras = projectPoint(cam, { x: 0, y: 1, z: cam.eye.z - 5 }, W, H);
+ok(detras.visible === false, 'lo que queda detrás de la cámara no es visible');
+
+const quad = projectPoly(
+  cam,
+  [
+    { x: -15, y: 0, z: 0 },
+    { x: 15, y: 0, z: 0 },
+    { x: 15, y: 0, z: 20 },
+    { x: -15, y: 0, z: 20 },
+  ],
+  W,
+  H
+);
+ok(Array.isArray(quad) && quad.length === 4, 'el campo se proyecta como cuadrilátero');
+ok(quad.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)), 'coordenadas del campo finitas');
+// un polígono que cruza la cámara se recorta sin romperse
+const poligonoGrande = projectPoly(
+  cam,
+  [
+    { x: -40, y: 0, z: -40 },
+    { x: 40, y: 0, z: -40 },
+    { x: 40, y: 0, z: 60 },
+    { x: -40, y: 0, z: 60 },
+  ],
+  W,
+  H
+);
+ok(Array.isArray(poligonoGrande) && poligonoGrande.length >= 3 && poligonoGrande.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)), 'el césped enorme se recorta bien');
+
+// girar la cámara cambia la vista
+const cam2 = makeCamera({ yaw: 90, pitch: 20, dist: 20, target: { x: 0, y: 1, z: 5 } });
+ok(cam2.eye.x > 10, 'con yaw 90 la cámara se va al lado derecho');
+const desdeLado = projectPoint(cam2, { x: 0, y: 1, z: 5 }, W, H);
+ok(Math.abs(desdeLado.x - W / 2) < 0.5, 'el objetivo sigue centrado al girar');
+
+// ---------- campo --------------------------------------------------------------
+const fld = fieldExtents({ field: { width: 30, depth: 24, ez: 10 } });
+ok(fld.width === 30 && fld.depth === 24 && fld.ez === 10, 'medidas del campo');
+ok(fld.half === 15 && fld.behind === 5, 'mitad y fondo');
+const f2 = fieldExtents({});
+ok(f2.width > 0 && f2.depth > 0, 'campo por defecto si faltan medidas');
+
+// ---------- muestreo de una jugada con pase ------------------------------------
+const play = createPlay({ name: 'Pase de prueba', players: jugadoresFormacionBase('offense') });
+const x = play.players.find((p) => p.label === 'X');
+x.path = [{ x: -12, y: 5 }, { x: -8, y: 8 }];
+const y2 = play.players.find((p) => p.label === 'Y');
+y2.path = [{ x: -4, y: 6 }];
+play.ball = { targetId: x.id, releaseAt: 0.9, passes: [] };
+
+const sampler = createSampler(play);
+ok(sampler.duration > 1, 'la jugada tiene duración');
+ok(sampler.frames.length > 10, 'la simulación produce fotogramas');
+ok(sampler.players.length === play.players.length, 'todos los jugadores están en el muestreo');
+
+const t0 = sampler.sample(0);
+ok(Object.keys(t0.players).length === play.players.length, 't=0 tiene a todos los jugadores');
+ok(Object.values(t0.players).every((p) => Number.isFinite(p.x) && Number.isFinite(p.z)), 'posiciones finitas');
+const x0 = t0.players[x.id];
+ok(Math.abs(x0.x - (-12)) < 0.6 && Math.abs(x0.z - 0.5) < 0.6, 'X sale de su posición inicial');
+ok(Number.isFinite(x0.speed) && x0.speed > 1, 'X arranca su ruta desde el snap');
+
+const tMedio = sampler.sample(sampler.duration * 0.45);
+const xm = tMedio.players[x.id];
+ok(xm.speed > 2, 'X corre a mitad de la jugada');
+ok(xm.dist > 0.5, 'la distancia recorrida crece');
+ok(xm.phase > 0.3, 'la fase de zancada avanza con la carrera');
+ok(Math.abs(xm.heading) < 1.6, 'X mira hacia donde corre');
+
+ok(sampler.sample(sampler.duration).players[x.id].dist >= xm.dist, 'la distancia no retrocede');
+
+// la orientación cambia al correr hacia otro lado
+const z2 = play.players.find((p) => p.label === 'Z');
+z2.path = [{ x: 14, y: 3 }];
+const s2 = createSampler(play);
+const zm = s2.sample(0.5).players[z2.id];
+ok(zm.heading > 0.4, 'quien corre hacia la derecha mira hacia la derecha');
+
+// ---------- balón ---------------------------------------------------------------
+const b0 = t0.ball;
+ok(b0 && b0.visible, 'el balón se ve desde el inicio');
+ok(b0.held === true && b0.y > 0.8, 'antes del lanzamiento está en las manos del QB');
+const enVuelo = [];
+for (let t = 0; t <= sampler.duration; t += 0.02) {
+  const b = sampler.sample(t).ball;
+  if (b && b.inAir) enVuelo.push({ t, y: b.y, x: b.x, z: b.z });
+}
+ok(enVuelo.length > 0, 'hay tramo de vuelo del balón');
+const maxY = Math.max(...enVuelo.map((b) => b.y));
+ok(maxY > 1.7, `el balón describe un arco por encima de la cabeza (${maxY.toFixed(2)} yd)`);
+ok(enVuelo[0].y < maxY, 'sale desde abajo del arco');
+
+// pase sin receptor: no revienta
+const play2 = createPlay({ name: 'Sin pase', players: jugadoresFormacionBase('offense') });
+const s3 = createSampler(play2);
+ok(s3.sample(0.5).players[play2.players.find((p) => p.label === 'X').id] !== undefined, 'jugada sin pase se muestrea igual');
+
+// jugada vacía
+const vacia = createPlay({ name: 'Vacía', players: [] });
+const s4 = createSampler(vacia);
+ok(s4.duration > 0 && Object.keys(s4.sample(0.2).players).length === 0, 'jugada sin jugadores no rompe el muestreo');
+
+// ---------- muñecos articulados ------------------------------------------------
+const rig = buildRig({ x: 2, z: 5, heading: 0, phase: 0.4, speed: 0 });
+ok(rig.parts.length > 14, `el muñeco tiene piezas (${rig.parts.length})`);
+ok(rig.parts.every((p) => finito(p.a) && finito(p.b) && p.w > 0), 'todas las piezas son válidas');
+ok(rig.parts.some((p) => p.kind === 'leg') && rig.parts.some((p) => p.kind === 'arm'), 'tiene piernas y brazos');
+ok(rig.parts.filter((p) => p.kind === 'flag').length === 2, 'lleva sus dos banderas');
+ok(Math.abs(rig.head.c.y - RIG_H * 0.925) < 0.25, 'la cabeza está a la altura correcta');
+ok(rig.height === RIG_H, 'altura estándar');
+ok(rig.head.r > 0.1 && rig.head.r < 0.25, 'cabeza proporcionada');
+
+// al correr las piernas se mueven con la fase
+const rigA = buildRig({ x: 0, z: 0, heading: 0, phase: Math.PI / 2, speed: 7.5 });
+const rigB = buildRig({ x: 0, z: 0, heading: 0, phase: -Math.PI / 2, speed: 7.5 });
+const pierna = (r) => r.parts.find((p) => p.kind === 'leg');
+const pie = (r) => r.parts.find((p) => p.kind === 'foot');
+ok(JSON.stringify(pierna(rigA).b) !== JSON.stringify(pierna(rigB).b), 'la zancada cambia con la fase');
+ok(Math.abs(pie(rigA).b.z - pie(rigB).b.z) > 0.4, `correr mueve los pies adelante y atrás (${(pie(rigA).b.z - pie(rigB).b.z).toFixed(2)} yd)`);
+
+// correr inclina el tronco hacia delante
+const torso = rigA.parts.find((p) => p.kind === 'torso');
+ok(torso.b.z > torso.a.z + 0.05, 'al correr el tronco se inclina hacia delante');
+
+// el pie no se hunde en el césped
+let minY = Infinity;
+for (const ph of [0, 0.7, 1.6, 2.5, 3.4, 4.4, 5.5]) {
+  const r = buildRig({ x: 0, z: 0, heading: 0, phase: ph, speed: 7.5 });
+  for (const p of r.parts) minY = Math.min(minY, p.a.y, p.b.y);
+}
+ok(minY >= -0.02, `ningún pie se hunde en el césped (mín. ${minY.toFixed(3)})`);
+
+// pose de lanzar y de recibir
+const lanzando = buildRig({ x: 0, z: 0, pose: 'throw' });
+ok(lanzando.parts.length === rig.parts.length, 'la pose de lanzar mantiene las piezas');
+ok(JSON.stringify(lanzando.parts.find((p) => p.kind === 'forearm')) !== JSON.stringify(rig.parts.find((p) => p.kind === 'forearm')), 'la pose de lanzar cambia los brazos');
+
+// escala y orientación
+const grande = buildRig({ x: 0, z: 0, scale: 1.2 });
+ok(grande.head.c.y > rig.head.c.y * 1.15, 'la escala agranda el muñeco');
+ok(rig.head.c.x === 2 && Math.abs(rig.head.c.z - 5) < 0.2, 'el muñeco se coloca en su posición del campo');
+const girado = buildRig({ x: 0, z: 0, heading: Math.PI / 2, phase: Math.PI / 2, speed: 7.5 });
+const pie0 = pie(rigA);
+const pieG = pie(girado);
+ok(pie0.b.z - pie0.a.z > 0.05, 'con rumbo 0 la punta del pie apunta hacia +z');
+ok(pieG.b.x - pieG.a.x > 0.05 && Math.abs(pieG.b.z - pieG.a.z) < 0.05, 'girado 90°, la punta del pie apunta hacia +x');
+
+// el muestreo real produce poses válidas para todos
+let okPoses = true;
+for (let t = 0; t <= sampler.duration; t += 0.25) {
+  const snap = sampler.sample(t);
+  for (const p of play.players) {
+    const st = snap.players[p.id];
+    if (!st) { okPoses = false; continue; }
+    const r = buildRig({ x: st.x, z: st.z, heading: st.heading, phase: st.phase, speed: st.speed });
+    if (!r.parts.every((q) => finito(q.a) && finito(q.b))) okPoses = false;
+  }
+}
+ok(okPoses, 'todos los jugadores tienen un muñeco válido en cada instante');
+
+ok(STRIDE_YD > 1.5 && STRIDE_YD < 5, 'longitud de zancada razonable');
+
+console.log(`\nVista 3D: ${n} comprobaciones en verde.`);

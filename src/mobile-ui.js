@@ -27,6 +27,7 @@ const SECCIONES = [
 ];
 
 const ACCIONES = [
+  { id: 'view3d', label: 'Ver en 3D', icon: 'cube' },
   { id: 'analyze', label: 'Analizar jugada', icon: 'chart' },
   { id: 'export', label: 'Exportar', icon: 'download' },
   { id: 'inspector', label: 'Propiedades', icon: 'sliders' },

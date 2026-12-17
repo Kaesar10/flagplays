@@ -1,5 +1,11 @@
 // Iconos SVG inline (trazo, 24x24). Sin dependencias.
 const P = {
+  cube: {
+    d: '<path d="M12 2.8 20 7.2v9.6l-8 4.4-8-4.4V7.2z"/><path d="M4 7.2 12 11.6l8-4.4M12 11.6V21"/>',
+  },
+  expand: {
+    d: '<path d="M8.5 3.5H3.5v5M15.5 3.5h5v5M20.5 15.5v5h-5M3.5 15.5v5h5"/>',
+  },
   globe: {
     d: '<circle cx="12" cy="12" r="8.4"/><path d="M3.8 12h16.4M12 3.6c2.4 2.4 2.4 14.4 0 16.8M12 3.6c-2.4 2.4-2.4 14.4 0 16.8"/>',
   },
