@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="fp-titulo fp-desc">
   <title id="fp-titulo">FlagPlays</title>
-  <desc id="fp-desc">Banderín verde de flag football y balón de fútbol americano con cordones.</desc>
+  <desc id="fp-desc">Cinturón de flag football con dos flags colgando y un balón de fútbol americano.</desc>
   <defs>
     <linearGradient id="fp-fondo" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#1b472d"/>
@@ -11,14 +11,14 @@
       <stop offset="0" stop-color="#9ef01a" stop-opacity=".26"/>
       <stop offset="1" stop-color="#9ef01a" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="fp-tela" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="fp-tela" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#e3ff86"/>
       <stop offset=".48" stop-color="#9ef01a"/>
       <stop offset="1" stop-color="#5fd414"/>
     </linearGradient>
-    <linearGradient id="fp-asta" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#a6c9b5"/>
+    <linearGradient id="fp-cinta" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6fff8"/>
+      <stop offset="1" stop-color="#a9c9b6"/>
     </linearGradient>
     <linearGradient id="fp-cuero" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#ffc56f"/>
@@ -27,22 +27,28 @@
     </linearGradient>
   </defs>
 
-  <!-- Fondo -->
   <rect x="16" y="16" width="480" height="480" rx="126" fill="url(#fp-fondo)"/>
   <rect x="16" y="16" width="480" height="480" rx="126" fill="url(#fp-brillo)"/>
   <rect x="22" y="22" width="468" height="468" rx="120" fill="none" stroke="#9ef01a" stroke-opacity=".28" stroke-width="6"/>
 
-  <!-- Mástil y banderín -->
-  <path d="M116 86v338" fill="none" stroke="#eff9f0" stroke-width="26" stroke-linecap="round"/>
-  <path d="M140 92h280q22 0 12 20l-52 76 52 76q10 20-12 20H140z" fill="url(#fp-tela)"/>
+  <!-- Dos flags del cinturón, colgando (todavía sin el cinturón encima) -->
+  <g fill="url(#fp-tela)">
+    <rect x="82" y="160" width="60" height="214" rx="17" transform="rotate(-7 112 170)"/>
+    <rect x="370" y="160" width="60" height="214" rx="17" transform="rotate(7 400 170)"/>
+  </g>
+
+  <!-- Cinturón con hebilla -->
+  <path d="M58 168Q256 232 454 168" fill="none" stroke="url(#fp-cinta)" stroke-width="30" stroke-linecap="round"/>
+  <rect x="224" y="168" width="64" height="56" rx="15" fill="#0c1e13" stroke="#9ef01a" stroke-width="8"/>
+  <path d="M244 196h24" stroke="#eaffef" stroke-width="8" stroke-linecap="round"/>
 
   <!-- Balón de fútbol americano -->
-  <g transform="translate(302 350) rotate(-23)" stroke-linejoin="round">
-    <path d="M-138 0C-98-106 98-106 138 0 98 106-98 106-138 0Z" fill="url(#fp-cuero)" stroke="#07130c" stroke-width="12"/>
-    <path d="M-84-46c40-28 112-28 152-4" fill="none" stroke="#ffe0a3" stroke-width="9" stroke-linecap="round" opacity=".42"/>
-    <g stroke="#fff6e2" stroke-width="12" stroke-linecap="round">
-      <path d="M-46 0h92"/>
-      <path d="M-30-20v40M-8-25v50M14-25v50M36-20v40"/>
+  <g transform="translate(256 380) rotate(-17)">
+    <path d="M-122 0C-84-92 84-92 122 0 84 92-84 92-122 0Z" fill="url(#fp-cuero)" stroke="#07130c" stroke-width="12" stroke-linejoin="round"/>
+    <path d="M-74-40c34-22 99-22 137-4" fill="none" stroke="#ffe0a3" stroke-width="8" stroke-linecap="round" opacity=".42"/>
+    <g stroke="#fff6e2" stroke-width="11" stroke-linecap="round">
+      <path d="M-42 0h84"/>
+      <path d="M-27-18v36M-6-23v46M15-23v46M35-18v36"/>
     </g>
   </g>
 </svg>

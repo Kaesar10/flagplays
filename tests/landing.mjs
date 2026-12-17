@@ -25,7 +25,7 @@ ok(fs.existsSync(path.join(root, 'landing/img/og-flagplays.jpg')), 'la imagen Op
 ok(/rel="icon" href="logo\.svg"/.test(html), 'favicon declarado');
 ok(/class="marca"/.test(html) && /id="titulo-marca"/.test(html) && /<img src="logo\.svg"[^>]+width="260"/.test(html), 'sección de marca con el logo en grande');
 const logo = leer('landing/logo.svg');
-ok(/viewBox="0 0 512 512"/.test(logo) && /id="fp-tela"/.test(logo) && /id="fp-cuero"/.test(logo) && /<desc/.test(logo), 'logo nuevo: bandera y balón de fútbol americano con descripción accesible');
+ok(/viewBox="0 0 512 512"/.test(logo) && /id="fp-tela"/.test(logo) && /id="fp-cinta"/.test(logo) && /id="fp-cuero"/.test(logo) && /Cinturón de flag football/.test(logo) && !/mástil|banderín/i.test(logo), 'logo nuevo: cinturón con flags de flag football y balón americano');
 
 // La demo no puede tapar la app con el modal de términos, pero la app normal sí debe seguir pidiéndolos.
 ok(/<iframe src="\/index\.html\?demo=1" title="Demo interactiva de FlagPlays" loading="lazy"><\/iframe>/.test(html), 'iframe de demo en modo demo y carga diferida');
