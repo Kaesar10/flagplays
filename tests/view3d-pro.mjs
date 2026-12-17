@@ -59,7 +59,11 @@ ok(src.includes('function loadCast') && src.includes('skeletonClone(v.gltf.scene
 ok(src.includes('partDeMaterial') && src.includes("n.includes('shirt')") && src.includes("n.includes('pant')"), 'recolorea por prenda con la equipación');
 ok(src.includes('function aimBone') && src.includes('getWorldQuaternion'), 'poses de brazos por aiming en espacio mundo');
 ok(src.includes('MediaRecorder') && src.includes('captureStream(30)'), 'grabación WebM del canvas WebGL');
-ok(src.includes('crowdTexture') && src.includes('Quad') === false && src.includes('function quad('), 'estadio con tribunas y público');
+ok(src.includes('function standTexture') && src.includes('function quad(') && !src.includes('crowdTexture'), 'estadio con gradas vacías (sin público)');
+ok(src.includes('LatheGeometry') && src.includes('makeFootballGeometry') === false && src.includes('huso puntiagudo'), 'balón de fútbol americano con forma de huso (LatheGeometry)');
+ok(src.includes('pl.numFront = mkPlane') && src.includes('getWorldPosition(tmpTorso)'), 'dorsales pegados al torso (pecho y espalda)');
+ok(src.includes('function autoCamFor') && src.includes("label: 'Auto'") && src.includes("key: 'air'"), 'cámara Auto con cortes de realización');
+ok(src.includes('Clapping') && src.includes('clapW'), 'celebración con el clip Clapping tras un touchdown');
 ok(src.includes("label: 'Balón'") && src.includes("case") === false, 'cámara que sigue al balón');
 ok(src.includes('SPEEDS = [0.25, 0.5, 1, 1.5, 2]'), 'incluye cámara lenta (0,25×)');
 

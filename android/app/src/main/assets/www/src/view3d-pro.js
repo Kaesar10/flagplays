@@ -285,49 +285,33 @@ function buildFieldTexture(play, fld, routeLines, showRoutes) {
   return tex;
 }
 
-/** Textura de tribuna: gradas oscuras con público discreto (noche). */
-function crowdTexture() {
+/** Textura de grada vacía: filas de asientos oscuras, sin público. */
+function standTexture() {
   const cv = document.createElement('canvas');
-  cv.width = 1024;
+  cv.width = 512;
   cv.height = 256;
   const ctx = cv.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, '#0a1714');
-  g.addColorStop(1, '#060f0d');
+  g.addColorStop(0, '#07120f');
+  g.addColorStop(1, '#0b1c17');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 1024, 256);
-  let seed = 987654321;
-  const rnd = () => {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    return seed / 0x7fffffff;
-  };
-  // colores apagados de abrigo + algún toque de equipo
-  const muted = ['#3d4a47', '#4d4034', '#39464d', '#463a40', '#4a4636', '#2f3d38', '#5a4a3a', '#3c4a5a', '#51443f', '#2c3a33'];
-  const pop = ['#c8f169', '#ffd84d', '#ff8a6a', '#7ad7ff', '#f4fff9'];
-  const rows = 7;
-  for (let r = 0; r < rows; r += 1) {
-    const y = 24 + r * 32;
-    // fila de asientos (línea tenue)
-    ctx.fillStyle = 'rgba(120,150,140,0.08)';
-    ctx.fillRect(0, y + 15, 1024, 2);
-    for (let x = -10; x < 1024; x += 26 + rnd() * 16) {
-      if (rnd() < 0.16) continue;
-      const esPop = rnd() < 0.1;
-      ctx.globalAlpha = esPop ? 0.5 + rnd() * 0.25 : 0.42 + rnd() * 0.3;
-      ctx.fillStyle = esPop ? pop[Math.floor(rnd() * pop.length)] : muted[Math.floor(rnd() * muted.length)];
-      // cabeza
-      ctx.beginPath();
-      ctx.arc(x + 4, y, 4.2 + rnd() * 1.2, 0, Math.PI * 2);
-      ctx.fill();
-      // hombros / abrigo
-      ctx.fillRect(x - 3, y + 4, 14, 11);
-      ctx.globalAlpha = 1;
-    }
+  ctx.fillRect(0, 0, 512, 256);
+  // filas de asientos: franjas muy tenues
+  for (let r = 0; r < 9; r += 1) {
+    const y = 14 + r * 26;
+    ctx.fillStyle = 'rgba(150,190,175,0.05)';
+    ctx.fillRect(0, y, 512, 8);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.fillRect(0, y + 8, 512, 8);
   }
+  // pasillos
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  for (let x = 70; x < 512; x += 128) ctx.fillRect(x, 0, 9, 246);
+  // barandilla delantera
   ctx.fillStyle = '#050d0b';
-  ctx.fillRect(0, 246, 1024, 10);
+  ctx.fillRect(0, 246, 512, 10);
   ctx.fillStyle = 'rgba(200,241,105,0.5)';
-  ctx.fillRect(0, 246, 1024, 2.5);
+  ctx.fillRect(0, 246, 512, 2.5);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = THREE.RepeatWrapping;
@@ -511,6 +495,7 @@ const CAMERAS = [
   { id: 'qb', label: 'QB', yaw: 0, pitch: 14, dist: 13.5, ty: 1.2, tz: 0, fz: 4.8, focus: 'qb' },
   { id: 'side', label: 'Lateral', yaw: 88, pitch: 10, dist: 26, ty: 1.25, tz: 0, fz: 0.5, focus: 'all' },
   { id: 'ball', label: 'Balón', yaw: 42, pitch: 16, dist: 13, ty: 1.2, tz: 0, fz: 0, focus: 'ball' },
+  { id: 'auto', label: 'Auto', yaw: 54, pitch: 19, dist: 19, ty: 1.1, tz: 0, fz: 0.6, focus: 'qb' },
 ];
 const MULTI_CAMS = ['tv', 'sky', 'qb', 'side'];
 const TOUR = ['tv', 'qb', 'sky', 'side'];
@@ -892,11 +877,32 @@ export async function openView3DPro(opts = {}) {
     fieldTexts.add(sp);
   }
 
+  // postes naranjas (pylons) en las esquinas de la end zone
+  {
+    const pyGeo = new THREE.BoxGeometry(0.14, 0.56, 0.14);
+    const pyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#ff7a1a'), emissive: new THREE.Color('#ff5a00'), emissiveIntensity: 0.35, roughness: 0.5 });
+    for (const sx of [-1, 1]) {
+      for (const zz of [finCampo + 0.12, fld.depth - 0.12]) {
+        const py = new THREE.Mesh(pyGeo, pyMat);
+        py.position.set(sx * (fld.half - 0.16), 0.28, zz);
+        py.castShadow = true;
+        scene.add(py);
+      }
+    }
+  }
+  // logotipo tenue en el centro del campo
+  {
+    const lg = makeFieldSprite('FLAG PLAYS', { fontSize: 112, color: 'rgba(236,255,243,0.14)', w: 1024, h: 160, weight: 900 });
+    lg.position.set(0, 0.04, finCampo / 2);
+    lg.scale.set(7.2, 1.15, 1);
+    fieldTexts.add(lg);
+  }
+
   // ------------------------------------------------------------- estadio
   // Tribunas con público a los lados y al fondo, muro perimetral y torres de luz.
   {
-    const crowdTex = crowdTexture();
-    const crowdMat = new THREE.MeshStandardMaterial({ map: crowdTex, color: new THREE.Color('#c4cfc9'), roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+    const standTex = standTexture();
+    const standMat = new THREE.MeshStandardMaterial({ map: standTex, color: new THREE.Color('#aebbb5'), roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
     const wallMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#0a1814'), roughness: 0.9, side: THREE.DoubleSide });
     const railMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#1a2f27'), roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
     function quad(p1, p2, p3, p4, mat, uRep = 1) {
@@ -919,7 +925,7 @@ export async function openView3DPro(opts = {}) {
       const z0 = -fld.behind - 8;
       const z1 = fld.depth + 8;
       // público (plano inclinado)
-      quad([x0, H, z0], [x0, H, z1], [x1, yTop, z1], [x1, yTop, z0], crowdMat, (z1 - z0) / 13);
+      quad([x0, H, z0], [x0, H, z1], [x1, yTop, z1], [x1, yTop, z0], standMat, (z1 - z0) / 13);
       // muro delantero
       quad([x0, 0, z0], [x0, 0, z1], [x0, H, z1], [x0, H, z0], wallMat);
       // remate superior
@@ -934,7 +940,7 @@ export async function openView3DPro(opts = {}) {
     ]) {
       const xa = -(fld.half + 9);
       const xb = fld.half + 9;
-      quad([xa, H, zf], [xb, H, zf], [xb, yTop, zb], [xa, yTop, zb], crowdMat, (xb - xa) / 13);
+      quad([xa, H, zf], [xb, H, zf], [xb, yTop, zb], [xa, yTop, zb], standMat, (xb - xa) / 13);
       quad([xa, 0, zf], [xb, 0, zf], [xb, H, zf], [xa, H, zf], wallMat);
       quad([xa, yTop, zb], [xb, yTop, zb], [xb, yTop + 0.5, zb], [xa, yTop + 0.5, zb], railMat);
       const zback = zb + zdir * 0.6;
@@ -1061,8 +1067,9 @@ export async function openView3DPro(opts = {}) {
     const cIdle = findClip(/(^|_)Idle$/i);
     const cWalk = findClip(/(^|_)Walk$/i);
     const cRun = findClip(/(^|_)Run$/i);
+    const cClap = findClip(/(^|_)Clapping$/i);
     const actions = {};
-    for (const [k, clip] of Object.entries({ idle: cIdle, walk: cWalk, run: cRun })) {
+    for (const [k, clip] of Object.entries({ idle: cIdle, walk: cWalk, run: cRun, clap: cClap })) {
       if (!clip) continue;
       const a = mix.clipAction(clip);
       a.play();
@@ -1084,6 +1091,35 @@ export async function openView3DPro(opts = {}) {
     };
 
     const pl = { player: p, pal, wrapper, inst, meshes, mixer: mix, actions, bones, label: null, numFront: null, numBack: null, scale: scl };
+
+    // dorsal: plano con el número en el pecho y otro en la espalda
+    {
+      const numTxt = String(p.number ?? '').trim() || String(1 + ((pal.hj * 37) % 89));
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 256;
+      const nc = cv.getContext('2d');
+      nc.font = '900 172px "Segoe UI", system-ui, sans-serif';
+      nc.textAlign = 'center';
+      nc.textBaseline = 'middle';
+      nc.fillStyle = pal.numInk;
+      nc.fillText(numTxt, 128, 136);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+      const mkPlane = (w, h) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+        m.renderOrder = 4;
+        scene.add(m);
+        return m;
+      };
+      pl.numFront = mkPlane(0.42, 0.42);
+      pl.numBack = mkPlane(0.52, 0.52);
+      pl.numTxt = numTxt;
+      pl.numMat = mat;
+      pl.numTex = tex;
+      pl.numVis = false;
+    }
     players.push(pl);
     playersById.set(p.id, pl);
   }
@@ -1100,9 +1136,21 @@ export async function openView3DPro(opts = {}) {
     pl.label = sp;
   }
 
-  // balón
-  const ballGeo = new THREE.SphereGeometry(0.17, 28, 18);
-  ballGeo.scale(0.62, 0.62, 1.0);
+  // balón: huso puntiagudo de fútbol americano (LatheGeometry)
+  const ballGeo = (() => {
+    const pts = [];
+    const L = 0.17; // semilongitud (yd)
+    const R = 0.105; // radio máximo
+    const N = 28;
+    for (let i = 0; i <= N; i += 1) {
+      const t = (i / N) * 2 - 1;
+      const r = Math.max(0.0008, R * Math.pow(Math.max(0, 1 - t * t), 0.6));
+      pts.push(new THREE.Vector2(r, t * L));
+    }
+    const g = new THREE.LatheGeometry(pts, 24);
+    g.rotateX(Math.PI / 2); // eje largo → z
+    return g;
+  })();
   const ballTex = footballTexture();
   const ballMat = new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.5, metalness: 0.05 });
   const ballMesh = new THREE.Mesh(ballGeo, ballMat);
@@ -1163,6 +1211,7 @@ export async function openView3DPro(opts = {}) {
   }
 
   const tmpV = new THREE.Vector3();
+  const tmpTorso = new THREE.Vector3();
   const tmpQ = new THREE.Quaternion();
   const tmpQ2 = new THREE.Quaternion();
   const ZAXIS = new THREE.Vector3(0, 0, 1);
@@ -1269,6 +1318,7 @@ export async function openView3DPro(opts = {}) {
 
   function updateWorld(time) {
     const snap = sampler.sample(time);
+    const tdT = sampler.outcome && sampler.outcome.result === 'touchdown' ? Number(sampler.outcome.atT ?? 0) : null;
     // jugadores
     for (const pl of players) {
       const s = snap.players[pl.player.id];
@@ -1283,18 +1333,38 @@ export async function openView3DPro(opts = {}) {
       const runW = clamp((sp - 2.2) / 2.6, 0, 1);
       const walkW = Math.max(0, 1 - idleW - runW);
       const { actions, mixer: mx } = pl;
-      if (actions.idle) actions.idle.setEffectiveWeight(idleW);
+      // tras un touchdown, la ofensiva celebra (clip Clapping)
+      let clapW = 0;
+      if (tdT != null && pl.player.team !== 'defense') clapW = clamp((time - (tdT + 0.3)) / 0.35, 0, 1);
+      if (actions.clap) {
+        actions.clap.setEffectiveWeight(clapW);
+        actions.clap.timeScale = 1;
+      }
+      const baseW = 1 - clapW;
+      if (actions.idle) actions.idle.setEffectiveWeight(idleW * baseW);
       if (actions.walk) {
-        actions.walk.setEffectiveWeight(walkW);
+        actions.walk.setEffectiveWeight(walkW * baseW);
         actions.walk.timeScale = clamp((1.04 * sp) / 1.55, 0.3, 2.2);
       }
       if (actions.run) {
-        actions.run.setEffectiveWeight(runW);
+        actions.run.setEffectiveWeight(runW * baseW);
         actions.run.timeScale = clamp((0.88 * sp) / 4.7, 0.4, 2.4);
       }
       if (actions.idle) actions.idle.timeScale = 1;
       mx.setTime(time);
       poseOverrides(pl, snap, time);
+      // dorsales pegados al torso (siguen el balanceo de la animación)
+      if (pl.numFront && pl.bones.torso) {
+        pl.bones.torso.getWorldPosition(tmpTorso);
+        const fwdx = Math.sin(s.heading);
+        const fwdz = Math.cos(s.heading);
+        const off = 0.158 * pl.pal.size;
+        pl.numFront.position.set(tmpTorso.x + fwdx * off, tmpTorso.y + 0.045, tmpTorso.z + fwdz * off);
+        pl.numFront.rotation.set(0, s.heading, 0);
+        pl.numBack.position.set(tmpTorso.x - fwdx * off, tmpTorso.y + 0.075, tmpTorso.z - fwdz * off);
+        pl.numBack.rotation.set(0, s.heading + Math.PI, 0);
+        pl.numVis = true;
+      }
       if (pl.label) {
         pl.label.position.set(s.x, 2.52, s.z);
         pl.label.visible = sceneState.options.labels;
@@ -1324,6 +1394,18 @@ export async function openView3DPro(opts = {}) {
     return snap;
   }
 
+  // Realizador automático: plano de jugada → cámara Balón durante el vuelo →
+  // seguimiento del portador tras la recepción (o del corredor en carreras).
+  function autoCamFor(time) {
+    const meta = sampler.meta;
+    const rel = meta.releaseAt;
+    if (rel == null) return { key: 'run', yaw: 50, pitch: 17, dist: 16, ty: 1.15, fz: 0.9, focus: 'qb' };
+    if (time < rel - 0.12) return { key: 'pre', yaw: 55, pitch: 19, dist: 19, ty: 1.12, fz: 0.7, focus: 'qb' };
+    const fin = meta.catchAt != null ? meta.catchAt : rel + 0.6;
+    if (time <= fin + 0.08) return { key: 'air', yaw: 42, pitch: 16, dist: 13, ty: 1.2, fz: 0, focus: 'ball' };
+    return { key: 'post', yaw: 50, pitch: 17, dist: 16, ty: 1.15, fz: 0.8, focus: 'qb' };
+  }
+
   function renderFrame(time) {
     if (!renderer) return;
     updateWorld(time);
@@ -1331,6 +1413,21 @@ export async function openView3DPro(opts = {}) {
     if (!sceneState.multi) {
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, W, H);
+      // realizador automático (cortes de cámara como en un videojuego)
+      if (sceneState.presetId === 'auto') {
+        const ac = autoCamFor(time);
+        if (sceneState.autoKey !== ac.key) {
+          sceneState.autoKey = ac.key;
+          sceneState.goal = { yaw: ac.yaw, pitch: ac.pitch, dist: ac.dist };
+          sceneState.follow = { ty: ac.ty, fz: ac.fz, focus: ac.focus };
+          sceneState.yaw = ac.yaw;
+          sceneState.pitch = ac.pitch;
+          sceneState.dist = ac.dist;
+          sceneState.target = followTarget(sceneState.follow, sampler.sample(time));
+        }
+      } else {
+        sceneState.autoKey = null;
+      }
       // cámara con suavizado
       const goal = sceneState.goal;
       let dyaw = ((goal.yaw - sceneState.yaw + 540) % 360) - 180;
@@ -1771,6 +1868,10 @@ export async function openView3DPro(opts = {}) {
           pl.label.material.map?.dispose();
           pl.label.material.dispose();
         }
+        if (pl.numFront) pl.numFront.geometry.dispose();
+        if (pl.numBack) pl.numBack.geometry.dispose();
+        if (pl.numMat) pl.numMat.dispose();
+        if (pl.numTex) pl.numTex.dispose();
       }
       if (trailPoints) {
         trailPoints.geometry.dispose();
