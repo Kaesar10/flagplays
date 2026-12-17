@@ -131,7 +131,7 @@ if ($SkipWebCopy) {
     New-Item -ItemType Directory -Force -Path $WwwDir | Out-Null
 
     Copy-Item -LiteralPath (Join-Path $Root "index.html") -Destination (Join-Path $WwwDir "index.html") -Force
-    foreach ($dirName in @("src", "styles", "assets")) {
+    foreach ($dirName in @("src", "styles", "assets", "vendor")) {
         Copy-Item -LiteralPath (Join-Path $Root $dirName) -Destination $WwwDir -Recurse -Force
     }
     $manifestWeb = Join-Path $Root "manifest.webmanifest"

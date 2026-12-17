@@ -5,6 +5,7 @@ import { createLibrary, revelarJugadaEnLibreta } from './library.js';
 import { createInspector } from './inspector.js';
 import { createPlayback } from './playback.js';
 import { openView3D, isView3DOpen, closeView3D } from './view3d.js';
+import { openView3DPro, isView3DProOpen, closeView3DPro } from './view3d-pro.js';
 import { icon } from './icons.js';
 import {
   h,
@@ -575,13 +576,16 @@ function updateSimResult(t) {
 }
 
 // ---------- vista 3D ----------
-function openView3DNow() {
+let v3Opening = false;
+async function openView3DNow() {
   const play = store.getPlay();
   if (!play) {
     toast('Abre una jugada para verla en 3D', 'info');
     return;
   }
-  openView3D({
+  if (v3Opening) return;
+  v3Opening = true;
+  const opts = {
     play,
     appearance: store.getAppearance(),
     pauseMain: () => {
@@ -591,7 +595,24 @@ function openView3DNow() {
         /* noop */
       }
     },
-  });
+  };
+  let abierto = null;
+  // 1) Visor WebGL con muñecos 3D reales (si hay WebGL y carga el modelo).
+  try {
+    abierto = await openView3DPro(opts);
+  } catch (err) {
+    console.warn('[3D] WebGL no disponible, se usa el visor clásico', err);
+    abierto = null;
+  }
+  // 2) Respaldo: visor Canvas 2D clásico.
+  if (!abierto) {
+    try {
+      openView3D(opts);
+    } catch {
+      toast('No se pudo abrir la vista 3D', 'error');
+    }
+  }
+  v3Opening = false;
 }
 
 // ---------- análisis ----------
@@ -1346,8 +1367,18 @@ async function boot() {
   initNative({
     store,
     actions: {
-      hasOpenModal: () => hasOpenModal() || isView3DOpen(),
-      closeTopModal: () => (isView3DOpen() ? (closeView3D(), true) : closeTopModal()),
+      hasOpenModal: () => hasOpenModal() || isView3DOpen() || isView3DProOpen(),
+      closeTopModal: () => {
+        if (isView3DProOpen()) {
+          closeView3DPro();
+          return true;
+        }
+        if (isView3DOpen()) {
+          closeView3D();
+          return true;
+        }
+        return closeTopModal();
+      },
       isMenuOpen,
       closeMenu,
       editor,
@@ -1514,4 +1545,4 @@ boot().catch((err) => {
 });
 
 // Exponer para depuración
-window.FlagPlays = { store, editor, library, inspector, playback, setMode, openAnalysis, openView3D: openView3DNow, closeView3D, isView3DOpen, openTreeEditor, openSection, folders: { openFoldersEditor, isFoldersOpen }, terms: { ensureTermsAccepted, viewTerms, isAccepted, openTermsDialog } };
+window.FlagPlays = { store, editor, library, inspector, playback, setMode, openAnalysis, openView3D: openView3DNow, openView3DPro, closeView3D, closeView3DPro, isView3DOpen, isView3DProOpen, openTreeEditor, openSection, folders: { openFoldersEditor, isFoldersOpen }, terms: { ensureTermsAccepted, viewTerms, isAccepted, openTermsDialog } };

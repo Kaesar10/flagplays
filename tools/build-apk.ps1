@@ -120,7 +120,8 @@ $WebFiles = @(
     @{ Path = (Join-Path $Root "index.html"); Label = "index.html" },
     @{ Path = (Join-Path $Root "src");        Label = "src/" },
     @{ Path = (Join-Path $Root "styles");     Label = "styles/" },
-    @{ Path = (Join-Path $Root "assets");     Label = "assets/" }
+    @{ Path = (Join-Path $Root "assets");     Label = "assets/" },
+    @{ Path = (Join-Path $Root "vendor");     Label = "vendor/" }
 )
 
 # ---------------------------------------------------------------------------
@@ -229,7 +230,7 @@ $webManifest = Join-Path $Root "manifest.webmanifest"
 if (Test-Path $webManifest) {
     Copy-Item -LiteralPath $webManifest -Destination (Join-Path $WwwDir "manifest.webmanifest") -Force
 }
-foreach ($dirName in @("src", "styles", "assets")) {
+foreach ($dirName in @("src", "styles", "assets", "vendor")) {
     Copy-Item -LiteralPath (Join-Path $Root $dirName) -Destination $WwwDir -Recurse -Force
 }
 

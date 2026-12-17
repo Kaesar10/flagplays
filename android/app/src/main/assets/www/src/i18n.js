@@ -401,6 +401,8 @@ const EN = {
   'Grabar vídeo: recorrido por 4 cámaras (TV → QB → Aérea → Lateral)': 'Record video: 4-camera tour (TV → QB → Aerial → Sideline)',
   'Grabar las 4 vistas en un vídeo (WebM)': 'Record the 4 views in one video (WebM)',
   'Ver la jugada en 3D (3)': 'View the play in 3D (3)',
+  'Cargando jugadores 3D…': 'Loading 3D players…',
+  'Cámara ': 'Camera ',
 };
 
 
