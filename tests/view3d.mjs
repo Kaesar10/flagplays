@@ -201,4 +201,55 @@ ok(okPoses, 'todos los jugadores tienen un muñeco válido en cada instante');
 
 ok(STRIDE_YD > 1.5 && STRIDE_YD < 5, 'longitud de zancada razonable');
 
+
+// ---------- trayectoria del pase (línea de puntitos) ---------------------------
+ok(Array.isArray(sampler.flights) && sampler.flights.length >= 1, 'el muestreo guarda los vuelos del balón');
+const vuelo0 = sampler.flights[0];
+ok(vuelo0.t1 > vuelo0.t0, 'el vuelo tiene duración real');
+ok(vuelo0.apex > 0.2 && vuelo0.apex <= 1.6, `el arco tiene altura razonable (${vuelo0.apex.toFixed(2)} yd)`);
+const mitadVuelo = (vuelo0.t0 + vuelo0.t1) / 2;
+const bMitad = sampler.sample(mitadVuelo).ball;
+ok(bMitad.inAir === true, 'a mitad del vuelo el balón está en el aire');
+ok(bMitad.y > 1.6, 'y por encima de la cabeza');
+const bIni = sampler.sample(vuelo0.t0 + 0.01).ball;
+const bFin = sampler.sample(vuelo0.t1 - 0.01).ball;
+ok(Math.hypot(bFin.x - bIni.x, bFin.z - bIni.z) > 1, 'el balón se desplaza de verdad durante el pase');
+// dos vuelos distintos: arco mayor para el pase más largo
+const corto = createPlay({ name: 'Corto', players: jugadoresFormacionBase('offense') });
+const xc = corto.players.find((p) => p.label === 'X');
+xc.path = [{ x: -2, y: 1 }];
+corto.ball = { targetId: xc.id, releaseAt: 0.4, passes: [] };
+const sc = createSampler(corto, { qbReads: false });
+if (sc.flights.length) {
+  ok(sc.flights[0].apex <= sampler.flights[0].apex + 0.01, 'un pase más largo lleva más arco');
+}
+
+// ---------- jugada de truco: pase de un receptor al QB -------------------------
+const truco = createPlay({ name: 'Doble Reverse', players: jugadoresFormacionBase('offense') });
+const tz = truco.players.find((p) => p.label === 'Z');
+const tqb = truco.players.find((p) => p.role === 'qb');
+tz.path = [{ x: 6, y: -2 }, { x: 2, y: -2 }, { x: -2, y: -1 }, { x: -6, y: 1 }];
+tqb.path = [{ x: -2, y: 1 }, { x: -5, y: 3 }];
+truco.ball = {
+  targetId: tqb.id,
+  throwerId: tz.id,
+  releaseAt: 0.9,
+  passes: [{ fromId: tz.id, toId: tqb.id, releaseAt: 0.9 }],
+  aimEnd: true,
+  anchor: null,
+  path: [],
+};
+const st = createSampler(truco, { qbReads: false });
+ok(st.meta.throwerId === tz.id, 'el lanzador es Z');
+ok(st.meta.targetId === tqb.id, 'el receptor es el QB (no Z)');
+ok(st.flights.length >= 1, 'la jugada de truco tiene vuelo de balón');
+const vt = st.flights[0];
+ok(vt && vt.t1 - vt.t0 > 0.2, `el pase de Z al QB vuela de verdad (${((vt.t1 - vt.t0) || 0).toFixed(2)} s)`);
+ok(st.outcome?.targetId === tqb.id, 'la simulación respeta el receptor designado (QB)');
+const dic = st.tracks[tz.id];
+const fin = st.flights[st.flights.length - 1];
+const finBall = st.sample(fin.t1 + 0.05).ball;
+ok(finBall && Math.abs(finBall.x - fin.x1) < 2, 'el balón acaba donde termina el vuelo');
+
+
 console.log(`\nVista 3D: ${n} comprobaciones en verde.`);

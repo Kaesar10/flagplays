@@ -683,6 +683,13 @@ export function simulate(play, opts = {}) {
   const eligible = eligibleReceivers(offense);
   const legs = passesOf(play);
   const designatedId = (legs[0] && legs[0].toId) || play?.ball?.targetId || null;
+  // Un pase puede ir a cualquier ofensivo, también al QB (jugadas de truco tipo
+  // «Doble Reverse»): si el receptor designado no está entre los elegibles, se
+  // añade para que la simulación respete la jugada en vez de elegir a otro.
+  if (designatedId && !eligible.some((p) => p.id === designatedId)) {
+    const extra = offense.find((p) => p.id === designatedId);
+    if (extra) eligible.push(extra);
+  }
   // Cualquier jugador puede lanzar: si la jugada lo indica, manda él.
   const lanzador = legs[0] && legs[0].fromId ? offense.find((p) => p.id === legs[0].fromId) : null;
   const qb = lanzador || offense.find((p) => p.role === 'qb') || offense[0] || null;

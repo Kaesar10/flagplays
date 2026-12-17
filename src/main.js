@@ -448,6 +448,12 @@ function addPlayer({ role, label, team }) {
 
 // ---------- modos ----------
 function setMode(mode) {
+  // La pestaña «3D» no es un modo persistente: abre el visor 3D y deja el modo
+  // en el que estabas (Editar / Animar / Simular).
+  if (mode === '3d') {
+    openView3DNow();
+    return;
+  }
   store.state.ui.mode = mode;
   for (const b of document.querySelectorAll('#modeSeg .seg')) {
     const active = b.dataset.mode === mode;

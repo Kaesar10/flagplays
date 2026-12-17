@@ -102,10 +102,14 @@ function buildPalette(play, appearance, theme) {
     const hj = hashStr(p.id + p.label);
     const esDef = p.team === 'defense';
     map.set(p.id, {
+      jersey: fill,
       fill,
       ink: vis.ink || '#08120c',
       pants: tone(fill, esDef ? -0.74 : -0.8),
-      shoe: PAL.shoe,
+      sock: tone(fill, esDef ? 0.42 : 0.68),
+      belt: '#0d141a',
+      shoe: '#0d151c',
+      shoeLight: tone(fill, 0.1),
       skin: PAL.skins[hj % PAL.skins.length],
       hair: PAL.hair[(hj >> 3) % PAL.hair.length],
       flag: PAL.flag,
@@ -387,6 +391,49 @@ function drawRoutes(ctx, cam, W, H, routes, metrics) {
   }
 }
 
+/** Línea de puntitos del pase: arco 3D desde la salida hasta la recepción. */
+function drawPassTrails(ctx, cam, W, H, sampler, metrics) {
+  const vuelos = sampler.flights || [];
+  if (!vuelos.length) return;
+  const N = 28;
+  const ancho = Math.max(2, 0.11 * metrics.pxPerYd);
+  for (const f of vuelos) {
+    const pts = [];
+    for (let i = 0; i <= N; i += 1) {
+      const u = i / N;
+      pts.push({
+        x: f.x0 + (f.x1 - f.x0) * u,
+        y: 1.55 + (1.25 - 1.55) * u + (f.apex || 0.8) * 4 * u * (1 - u),
+        z: f.z0 + (f.z1 - f.z0) * u,
+      });
+    }
+    const tramos = projectLine(cam, pts, W, H);
+    for (const t of tramos) {
+      // puntos redondos: trazo discontinuo con guiones mínimos y extremos redondos
+      strokePath(ctx, t, 'rgba(255,240,196,0.92)', ancho, [0.01, ancho * 3.2]);
+    }
+    // punta de flecha al final del pase
+    if (tramos.length) {
+      const ult = tramos[tramos.length - 1];
+      if (ult.length >= 2) {
+        const a = ult[ult.length - 2];
+        const b = ult[ult.length - 1];
+        const ang = Math.atan2(b.y - a.y, b.x - a.x);
+        const L = ancho * 4.6;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,240,196,0.95)';
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - Math.cos(ang - 0.4) * L, b.y - Math.sin(ang - 0.4) * L);
+        ctx.lineTo(b.x - Math.cos(ang + 0.4) * L, b.y - Math.sin(ang + 0.4) * L);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+}
+
 function drawShadow(ctx, cam, W, H, x, z, radioYd, alpha = 0.5) {
   const c = projectPoint(cam, { x, y: 0.012, z }, W, H);
   const cx = projectPoint(cam, { x: x + radioYd, y: 0.012, z }, W, H);
@@ -450,7 +497,7 @@ function drawLimb(ctx, cam, W, H, a, b, wYd, color, toneMap) {
   ctx.globalAlpha = 1;
 }
 
-function drawPlayer(ctx, cam, W, H, rig, pal, toneMapFor) {
+function drawPlayer(ctx, cam, W, H, rig, pal, toneMapFor, numberText = '') {
   // piezas de lejos a cerca
   const parts = rig.parts
     .map((p) => {
@@ -494,6 +541,47 @@ function drawPlayer(ctx, cam, W, H, rig, pal, toneMapFor) {
     ctx.ellipse(hc.x, hc.y - r * 0.55, r * 1.02, r * 0.7, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+
+    // cara: ojos y boca solo cuando el muñeco mira hacia la cámara
+    const gx = rig.ground?.x ?? 0;
+    const gz = rig.ground?.z ?? 0;
+    const ex = cam.eye.x - gx;
+    const ez = cam.eye.z - gz;
+    const el = Math.hypot(ex, ez) || 1;
+    const mira = rig.forward ? (rig.forward.x * ex + rig.forward.z * ez) / el : 0;
+    if (mira > 0.4 && r > 5) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(20,14,10,0.85)';
+      ctx.beginPath();
+      ctx.arc(hc.x - r * 0.33, hc.y + r * 0.08, Math.max(0.9, r * 0.1), 0, Math.PI * 2);
+      ctx.arc(hc.x + r * 0.33, hc.y + r * 0.08, Math.max(0.9, r * 0.1), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(70,40,26,0.75)';
+      ctx.lineWidth = Math.max(0.8, r * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(hc.x - r * 0.2, hc.y + r * 0.42);
+      ctx.quadraticCurveTo(hc.x, hc.y + r * 0.56, hc.x + r * 0.2, hc.y + r * 0.42);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // dorsal en el pecho (si el jugador tiene número)
+  if (numberText) {
+    const np = projectPoint(cam, rig.number, W, H);
+    if (np.visible) {
+      const fs = Math.max(5, Math.min(34, 0.3 * np.scale));
+      if (fs >= 6) {
+        ctx.save();
+        ctx.font = `800 ${fs}px Inter, "Segoe UI", system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = pal.ink || '#08120c';
+        ctx.globalAlpha = 0.92;
+        ctx.fillText(numberText, np.x, np.y);
+        ctx.restore();
+      }
+    }
   }
 }
 
@@ -532,8 +620,8 @@ function drawBall(ctx, cam, W, H, ball, time) {
   if (!p.visible) return;
   const focal = p.focal;
   const depth = Math.max(0.6, p.depth);
-  const rx = Math.max(3.2, (0.155 * focal) / depth);
-  const ry = Math.max(2.2, (0.095 * focal) / depth);
+  const rx = Math.max(3.6, (0.19 * focal) / depth);
+  const ry = Math.max(2.4, (0.115 * focal) / depth);
 
   // sombra en el suelo (más pequeña y tenue cuanto más alto)
   const altura = Math.max(0, ball.y - 0.1);
@@ -591,7 +679,7 @@ function drawBall(ctx, cam, W, H, ball, time) {
 export const CAMERAS = [
   { id: 'tv', label: 'TV', yaw: 64, pitch: 22, dist: 21, ty: 1.0, tz: 1.5, fz: 0.45, focus: 'all' },
   { id: 'sky', label: 'Aérea', yaw: 0, pitch: 58, dist: 26, ty: 0, tz: 0, fz: 0.55, focus: 'all' },
-  { id: 'qb', label: 'QB', yaw: 0, pitch: 14, dist: 12.5, ty: 1.4, tz: 8, fz: 8, focus: 'qb' },
+  { id: 'qb', label: 'QB', yaw: 0, pitch: 15, dist: 13, ty: 1.15, tz: 5, fz: 4.8, focus: 'qb' },
   { id: 'side', label: 'Lateral', yaw: 88, pitch: 10, dist: 26, ty: 1.3, tz: 1.5, fz: 0.5, focus: 'all' },
 ];
 
@@ -616,7 +704,9 @@ function clamp(v, a, b) {
  * y sabe pintar un fotograma en un contexto 2D.
  */
 export function createScene(play, opts = {}) {
-  const sampler = createSampler(play, { qbReads: opts.qbReads !== false, level: opts.level || 'rec' });
+  // Por defecto se representa la jugada tal como está diseñada (pase y receptor
+  // elegidos); la lectura del QB queda para el modo Simular/análisis.
+  const sampler = createSampler(play, { qbReads: opts.qbReads === true, level: opts.level || 'rec' });
   const appearance = normalizeAppearance(opts.appearance || getActiveAppearance() || {});
   const theme = resolveTheme(appearance, 'editor');
   const fld = fieldExtents(play);
@@ -634,6 +724,7 @@ export function createScene(play, opts = {}) {
 
   const state = {
     sampler,
+    multi: false,
     duration: sampler.duration,
     meta: sampler.meta,
     outcome: sampler.outcome,
@@ -677,6 +768,66 @@ export function createScene(play, opts = {}) {
     state.goal.pitch = clamp(pitch, 4, 82);
   };
 
+  /** Objetivo (target) que sigue la cámara según su preset. */
+  function followTarget(c, snap) {
+    const qbId = state.meta.throwerId;
+    if (c.focus === 'qb' && qbId && snap.players[qbId]) {
+      // Detrás del lanzador, encuadrando también a su receptor para ver el pase.
+      const q = snap.players[qbId];
+      let cx = q.x;
+      let cz = q.z;
+      const tgtId = state.meta.targetId;
+      if (tgtId && tgtId !== qbId && snap.players[tgtId]) {
+        const tg = snap.players[tgtId];
+        cx = q.x * 0.5 + tg.x * 0.5;
+        cz = q.z * 0.5 + tg.z * 0.5;
+      }
+      return {
+        x: clamp(cx, -fld.half * 0.66, fld.half * 0.66),
+        y: c.ty,
+        z: clamp(cz + (c.fz || 5), -2, fld.depth - 2),
+      };
+    }
+    let sx = 0;
+    let sz = 0;
+    let n = 0;
+    for (const id of Object.keys(snap.players)) {
+      const p = snap.players[id];
+      sx += p.x;
+      sz += p.z;
+      n += 1;
+    }
+    if (n) {
+      sx /= n;
+      sz /= n;
+    } else {
+      sx = 0;
+      sz = 4;
+    }
+    if (snap.ball && snap.ball.visible) {
+      sx = sx * 0.8 + snap.ball.x * 0.2;
+      sz = sz * 0.8 + snap.ball.z * 0.2;
+    }
+    return {
+      x: clamp(sx, -fld.half * 0.55, fld.half * 0.55),
+      y: c.ty,
+      z: clamp(sz + (c.fz || 0.5), -2, fld.depth - 2),
+    };
+  }
+
+  /** Corte directo a un preset (para el recorrido de cámaras del vídeo). */
+  state.cutTo = (id, snap) => {
+    const c = CAMERAS.find((x) => x.id === id) || CAMERAS[0];
+    state.setPreset(id);
+    if (snap) state.target = followTarget(c, snap);
+    state.camera = makeCamera({ yaw: c.yaw, pitch: c.pitch, dist: c.dist, fov: state.camera.fov, target: state.target });
+  };
+
+  /** Cámara directa (sin suavizado) para una vista múltiple. */
+  function cameraDirect(c, snap) {
+    return makeCamera({ yaw: c.yaw, pitch: c.pitch, dist: c.dist, fov: 40, target: followTarget(c, snap) });
+  }
+
   /** Suaviza cámara y objetivo; se llama en cada fotograma. */
   state.updateCamera = (snap) => {
     const cam = state.camera;
@@ -692,9 +843,12 @@ export function createScene(play, opts = {}) {
     let k = 0.07;
     const qbId = state.meta.throwerId;
     if (state.follow.focus === 'qb' && qbId && snap.players[qbId]) {
-      const q = snap.players[qbId];
-      tx = clamp(q.x * 0.92, -state.field.half * 0.6, state.field.half * 0.6);
-      tz = clamp(q.z + (state.follow.fz || 8), -2, state.field.depth - 2);
+      const objetivo = followTarget(
+        { focus: 'qb', ty: state.follow.ty, fz: state.follow.fz || 5 },
+        snap
+      );
+      tx = objetivo.x;
+      tz = objetivo.z;
       k = 0.1;
     } else {
       let sx = 0;
@@ -734,20 +888,19 @@ export function createScene(play, opts = {}) {
     return state.camera;
   };
 
-  /** Pinta un fotograma completo. */
-  state.draw = (ctx, W, H, t) => {
-    const time = clamp(t, 0, state.duration);
-    const snap = sampler.sample(time);
-    const cam = state.updateCamera(snap);
+  /** Pinta la escena desde una cámara concreta (sin viñeta ni HUD). */
+  function paintView(ctx, W, H, time, snap, cam) {
     const pfd = projectPoint(cam, { x: 0, y: 0, z: 6 }, W, H);
     const pfd2 = projectPoint(cam, { x: 8, y: 0, z: 6 }, W, H);
     const pxPerYd = Math.max(2, Math.hypot(pfd2.x - pfd.x, pfd2.y - pfd.y) / 8 || 10);
+    const metrics = { pxPerYd };
 
-    drawField(ctx, cam, W, H, fld, { pxPerYd });
+    drawField(ctx, cam, W, H, fld, metrics);
+    if (state.options.routes) drawRoutes(ctx, cam, W, H, routes, metrics);
+    // Línea de puntitos del pase (siempre visible: marca el movimiento del balón)
+    drawPassTrails(ctx, cam, W, H, sampler, metrics);
 
-    if (state.options.routes) drawRoutes(ctx, cam, W, H, routes, { pxPerYd });
-
-    // sombras de jugadores
+    // sombras de jugadores y del balón
     for (const p of state.players) {
       const s = snap.players[p.id];
       if (!s) continue;
@@ -780,7 +933,14 @@ export function createScene(play, opts = {}) {
         scale: pal.scale,
         pose,
       });
-      items.push({ tipo: 'jugador', depth: pr.depth, rig, pal, label: String(p.label || '').slice(0, 3) });
+      items.push({
+        tipo: 'jugador',
+        depth: pr.depth,
+        rig,
+        pal,
+        label: String(p.label || '').slice(0, 3),
+        number: String(p.number ?? '').trim().slice(0, 3),
+      });
     }
     if (snap.ball && snap.ball.visible) {
       const pb = projectPoint(cam, { x: snap.ball.x, y: snap.ball.y, z: snap.ball.z }, W, H);
@@ -790,7 +950,7 @@ export function createScene(play, opts = {}) {
 
     for (const it of items) {
       if (it.tipo === 'balon') drawBall(ctx, cam, W, H, snap.ball, time);
-      else drawPlayer(ctx, cam, W, H, it.rig, it.pal, toneMapFor);
+      else drawPlayer(ctx, cam, W, H, it.rig, it.pal, toneMapFor, it.number);
     }
     if (state.options.labels) {
       for (const it of items) {
@@ -798,12 +958,81 @@ export function createScene(play, opts = {}) {
         drawLabel(ctx, cam, W, H, it.rig, it.label, it.pal.dot);
       }
     }
-    // viñeta suave para dar profundidad (no afecta a la interfaz, que es DOM)
+  }
+
+  function vignette(ctx, W, H) {
     const vg = ctx.createRadialGradient(W * 0.5, H * 0.52, Math.min(W, H) * 0.38, W * 0.5, H * 0.52, Math.max(W, H) * 0.78);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
     vg.addColorStop(1, 'rgba(0,0,0,0.5)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
+  }
+
+  /** Etiqueta de cámara dibujada sobre el vídeo (para la vista múltiple). */
+  function drawCamTag(ctx, x, y, text) {
+    ctx.save();
+    ctx.font = '700 11px Inter, "Segoe UI", system-ui, sans-serif';
+    const w = ctx.measureText(text).width + 16;
+    ctx.fillStyle = 'rgba(3,12,8,0.72)';
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x, y, w, 20, 6) : ctx.rect(x, y, w, 20);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(200,241,105,0.5)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#e9ffb0';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + 8, y + 10.5);
+    ctx.restore();
+  }
+
+  // Orden de las cuatro vistas en el modo multicámara
+  const MULTI_CAMS = ['tv', 'sky', 'qb', 'side'];
+
+  /** Pinta un fotograma completo. */
+  state.draw = (ctx, W, H, t) => {
+    const time = clamp(t, 0, state.duration);
+    const snap = sampler.sample(time);
+    if (state.multi) {
+      const halfW = Math.round(W / 2);
+      const halfH = Math.round(H / 2);
+      const celdas = [
+        { x: 0, y: 0, w: halfW, h: halfH },
+        { x: halfW, y: 0, w: W - halfW, h: halfH },
+        { x: 0, y: halfH, w: halfW, h: H - halfH },
+        { x: halfW, y: halfH, w: W - halfW, h: H - halfH },
+      ];
+      for (let i = 0; i < celdas.length; i += 1) {
+        const c = CAMERAS.find((x) => x.id === MULTI_CAMS[i]) || CAMERAS[0];
+        const cam = cameraDirect(c, snap);
+        const cel = celdas[i];
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(cel.x, cel.y, cel.w, cel.h);
+        ctx.clip();
+        ctx.translate(cel.x, cel.y);
+        paintView(ctx, cel.w, cel.h, time, snap, cam);
+        ctx.restore();
+        drawCamTag(ctx, cel.x + 10, cel.y + 10, c.label);
+      }
+      // separadores
+      ctx.save();
+      ctx.strokeStyle = 'rgba(200,241,105,0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(halfW, 0);
+      ctx.lineTo(halfW, H);
+      ctx.moveTo(0, halfH);
+      ctx.lineTo(W, halfH);
+      ctx.stroke();
+      ctx.restore();
+      vignette(ctx, W, H);
+      return snap;
+    }
+    const cam = state.updateCamera(snap);
+    paintView(ctx, W, H, time, snap, cam);
+    vignette(ctx, W, H);
     return snap;
   };
 
@@ -887,6 +1116,8 @@ export function openView3D(opts = {}) {
         title: `Cámara ${c.label}`,
         dataset: { cam: c.id },
         onclick: () => {
+          scene.multi = false;
+          if (typeof multiSet === 'function') multiSet(false);
           scene.setPreset(c.id);
           syncChips();
         },
@@ -897,7 +1128,7 @@ export function openView3D(opts = {}) {
     camChips.append(b);
   }
   function syncChips() {
-    for (const [id, b] of camBtns) b.classList.toggle('is-on', scene.presetId === id);
+    for (const [id, b] of camBtns) b.classList.toggle('is-on', !scene.multi && scene.presetId === id);
   }
   syncChips();
 
@@ -933,15 +1164,34 @@ export function openView3D(opts = {}) {
   const recBtn = h('button', {
     type: 'button',
     class: 'v3-chip v3-chip--rec',
-    title: 'Grabar la jugada en vídeo (WebM)',
+    title: 'Grabar vídeo: recorrido por 4 cámaras (WebM)',
     text: 'Grabar',
+  });
+  const multiBtn = h('button', {
+    type: 'button',
+    class: 'v3-chip',
+    title: 'Ver la jugada en 4 ángulos a la vez',
+    text: '4 vistas',
   });
 
   const bar = h(
     'footer',
     { class: 'v3-bar' },
     h('div', { class: 'v3-transport' }, playBtn, range, timeEl),
-    h('div', { class: 'v3-opts' }, camChips, h('span', { class: 'v3-sep' }), speedBtn, loopBtn, routesBtn, labelsBtn, h('span', { class: 'v3-sep' }), recBtn, fullBtn)
+    h(
+      'div',
+      { class: 'v3-opts' },
+      camChips,
+      multiBtn,
+      h('span', { class: 'v3-sep' }),
+      speedBtn,
+      loopBtn,
+      routesBtn,
+      labelsBtn,
+      h('span', { class: 'v3-sep' }),
+      recBtn,
+      fullBtn
+    )
   );
 
   const closeBtn = h('button', {
@@ -1024,6 +1274,15 @@ export function openView3D(opts = {}) {
     scene.options.labels = !scene.options.labels;
     labelsBtn.classList.toggle('is-on', scene.options.labels);
   });
+  function multiSet(on) {
+    scene.multi = !!on;
+    multiBtn.classList.toggle('is-on', scene.multi);
+    if (!recActive) recBtn.title = recTitle();
+    syncChips();
+  }
+  multiBtn.addEventListener('click', () => {
+    multiSet(!scene.multi);
+  });
   fullBtn.addEventListener('click', () => {
     const on = overlay.classList.toggle('is-full');
     fullBtn.classList.toggle('is-on', on);
@@ -1039,6 +1298,7 @@ export function openView3D(opts = {}) {
   let pinch0 = 0;
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (scene.multi) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -1081,6 +1341,7 @@ export function openView3D(opts = {}) {
   canvas.addEventListener(
     'wheel',
     (e) => {
+      if (scene.multi) return;
       e.preventDefault();
       scene.zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0016));
       hint.classList.add('is-off');
@@ -1092,11 +1353,19 @@ export function openView3D(opts = {}) {
   let recorder = null;
   let recChunks = [];
   let recActive = false;
+  // Recorrido de cámaras para el vídeo: TV → QB → Aérea → Lateral.
+  const TOUR = ['tv', 'qb', 'sky', 'side'];
+  let tour = null;
+
+  function recTitle() {
+    if (scene.multi) return 'Grabar las 4 vistas en un vídeo (WebM)';
+    return 'Grabar vídeo: recorrido por 4 cámaras (TV → QB → Aérea → Lateral)';
+  }
 
   function setRecUi(on) {
     recBtn.classList.toggle('is-on', on);
     recBtn.textContent = on ? 'Grabando…' : 'Grabar';
-    recBtn.title = on ? 'Grabando el vídeo…' : 'Grabar la jugada en vídeo (WebM)';
+    recBtn.title = on ? 'Grabando el vídeo…' : recTitle();
   }
 
   async function terminarGrabacion() {
@@ -1171,8 +1440,14 @@ export function openView3D(opts = {}) {
       return;
     }
     recActive = true;
-    setRecUi(true);
+    tour = null;
     seek(0);
+    if (!scene.multi) {
+      // Recorrido: una vuelta completa a la jugada desde cada cámara.
+      tour = { idx: 0 };
+      scene.cutTo(TOUR[0], scene.sampler.sample(0));
+    }
+    setRecUi(true);
     playing = true;
     setPlayState();
   });
@@ -1207,6 +1482,45 @@ export function openView3D(opts = {}) {
   }
   document.addEventListener('keydown', onKey, true);
 
+  /** Sello de grabación dibujado en el canvas (así sale en el vídeo). */
+  function drawRecBadge(ctx, w, h) {
+    const etiqueta = scene.multi
+      ? 'Multicámara'
+      : CAMERAS.find((c) => c.id === scene.presetId)?.label || 'TV';
+    const paso = tour ? ` ${tour.idx + 1}/${TOUR.length}` : '';
+    const txt = `REC · ${etiqueta}${paso}`;
+    ctx.save();
+    ctx.font = '800 12px Inter, "Segoe UI", system-ui, sans-serif';
+    const wb = ctx.measureText(txt).width + 38;
+    ctx.fillStyle = 'rgba(3,10,7,0.74)';
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(14, 14, wb, 26, 8) : ctx.rect(14, 14, wb, 26);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#ff5a4a';
+    ctx.beginPath();
+    ctx.arc(14 + 14, 27, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f2fff7';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(txt, 14 + 26, 27.5);
+    const nombre = String(play.name || '');
+    if (nombre) {
+      ctx.font = '600 11.5px Inter, "Segoe UI", system-ui, sans-serif';
+      const wn = Math.min(360, ctx.measureText(nombre).width + 22);
+      ctx.fillStyle = 'rgba(3,10,7,0.62)';
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(14 + wb + 8, 14, wn, 26, 8) : ctx.rect(14 + wb + 8, 14, wn, 26);
+      ctx.fill();
+      ctx.fillStyle = '#cfe4d8';
+      ctx.fillText(nombre, 14 + wb + 8 + 11, 27.5, wn - 20);
+    }
+    ctx.restore();
+  }
+
   // --- bucle -------------------------------------------------------------------
   let hintTimer = 0;
   function frame(ts) {
@@ -1217,9 +1531,16 @@ export function openView3D(opts = {}) {
     if (playing && dt > 0) {
       t += dt * speed;
       if (recActive && t >= duration - 0.01) {
-        t = duration;
-        syncTime();
-        detenerGrabacion();
+        if (tour && tour.idx < TOUR.length - 1) {
+          tour.idx += 1;
+          scene.cutTo(TOUR[tour.idx], scene.sampler.sample(0));
+          t = 0;
+          syncTime();
+        } else {
+          t = duration;
+          syncTime();
+          detenerGrabacion();
+        }
       } else if (t >= duration) {
         if (loop) t = 0;
         else {
@@ -1240,6 +1561,8 @@ export function openView3D(opts = {}) {
     } catch (err) {
       console.warn('[3D] error al dibujar', err);
     }
+    // sello REC sobre el vídeo (no se ve en la app salvo que estés grabando)
+    if (recActive) drawRecBadge(ctx, W, H);
     // resultado al terminar
     const res = scene.outcome?.result;
     if (res && t >= duration - 0.3) {

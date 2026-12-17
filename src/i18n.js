@@ -395,6 +395,12 @@ const EN = {
   'No se pudo grabar el vídeo': 'Could not record the video',
   'No se pudo guardar el vídeo': 'Could not save the video',
   'Este dispositivo no permite grabar vídeo': 'This device cannot record video',
+  '4 vistas': '4 views',
+  'Multicámara': 'Multi-camera',
+  'Ver la jugada en 4 ángulos a la vez': 'Watch the play from 4 angles at once',
+  'Grabar vídeo: recorrido por 4 cámaras (TV → QB → Aérea → Lateral)': 'Record video: 4-camera tour (TV → QB → Aerial → Sideline)',
+  'Grabar las 4 vistas en un vídeo (WebM)': 'Record the 4 views in one video (WebM)',
+  'Ver la jugada en 3D (3)': 'View the play in 3D (3)',
 };
 
 

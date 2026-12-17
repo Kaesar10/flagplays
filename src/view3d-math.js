@@ -339,11 +339,42 @@ export function createSampler(play, opts = {}) {
   const ballFrames = frames
     .map((f, i) => (f.ball ? { i, t: f.t, x: f.ball.x, z: f.ball.y, inAir: !!f.ball.inAir } : null))
     .filter(Boolean);
-  const airFrames = ballFrames.filter((b) => b.inAir);
-  const flightStart = airFrames.length ? airFrames[0] : null;
-  const flightEnd = airFrames.length ? airFrames[airFrames.length - 1] : null;
+
+  // Vuelos: tramos consecutivos con el balón en el aire (un pase puede tener
+  // varios: doble pase). Se guarda el arco (apex) proporcional a la distancia.
+  const flights = [];
+  {
+    let cur = null;
+    for (const b of ballFrames) {
+      if (b.inAir) {
+        if (!cur) cur = { t0: b.t, x0: b.x, z0: b.z, t1: b.t, x1: b.x, z1: b.z };
+        else {
+          cur.t1 = b.t;
+          cur.x1 = b.x;
+          cur.z1 = b.z;
+        }
+      } else if (cur) {
+        flights.push(cur);
+        cur = null;
+      }
+    }
+    if (cur) flights.push(cur);
+    for (const f of flights) {
+      const d = Math.hypot(f.x1 - f.x0, f.z1 - f.z0);
+      f.apex = clamp(d * 0.13, 0.28, 1.55);
+      f.dist = d;
+    }
+  }
+  const flightStart = flights.length ? { t: flights[0].t0, x: flights[0].x0, z: flights[0].z0 } : null;
+  const flightEnd = flights.length ? { t: flights[flights.length - 1].t1, x: flights[flights.length - 1].x1, z: flights[flights.length - 1].z1 } : null;
   const qb = throwerOf(play);
   const targetId = outcome?.targetId || play?.ball?.targetId || null;
+
+  function flightHeight(f, t) {
+    if (!f || f.t1 <= f.t0) return 1.4;
+    const u = clamp((t - f.t0) / (f.t1 - f.t0), 0, 1);
+    return 1.55 + (1.25 - 1.55) * u + (f.apex || 0.8) * 4 * u * (1 - u);
+  }
 
   function ballInfo(t) {
     if (!ballFrames.length) return null;
@@ -380,16 +411,12 @@ export function createSampler(play, opts = {}) {
     const f = clamp((t - a.t) / Math.max(1e-6, b.t - a.t), 0, 1);
     const x = a.x + (b.x - a.x) * f;
     const z = a.z + (b.z - a.z) * f;
-    const enVuelo = !!(flightStart && flightEnd && t >= flightStart.t && t <= flightEnd.t && flightEnd.t > flightStart.t);
-    let y;
-    if (enVuelo) {
-      const u = clamp((t - flightStart.t) / Math.max(1e-4, flightEnd.t - flightStart.t), 0, 1);
-      // parábola: sale a la altura del hombro y llega a las manos
-      y = 1.55 + (1.25 - 1.55) * u + 1.35 * 4 * u * (1 - u);
-    } else {
-      y = t < (flightStart?.t ?? Infinity) ? 1.12 : 1.15;
+    const vuelo = flights.find((fl) => t >= fl.t0 - 1e-6 && t <= fl.t1 + 1e-6 && fl.t1 > fl.t0);
+    if (vuelo) {
+      return { visible: true, inAir: true, held: false, x, z, y: flightHeight(vuelo, t) };
     }
-    return { visible: true, inAir: enVuelo, held: !enVuelo, x, z, y };
+    const y = t < (flightStart?.t ?? Infinity) ? 1.12 : 1.15;
+    return { visible: true, inAir: false, held: true, x, z, y };
   }
 
   /** Estado completo de la jugada en el instante t. */
@@ -437,9 +464,11 @@ export function createSampler(play, opts = {}) {
     players,
     outcome,
     tracks,
+    flights,
     sample,
     posAt,
     ballInfo,
+    flightHeight,
     meta: { releaseAt, catchAt, throwerId: qb?.id || null, targetId },
   };
 }
@@ -453,6 +482,8 @@ export const RIG_H = 1.97;
 
 /**
  * Construye el esqueleto 3D de un jugador en el instante dado.
+ * Muñeco con volumen: torso en dos piezas, hombreras, brazos con mano,
+ * piernas con calcetín y bota, cinturón, banderas, cabeza y cuello.
  *
  * @param {object} o
  *   x, z        posición en el campo (yardas)
@@ -481,14 +512,15 @@ export function buildRig(o = {}) {
   const hipY = 0.5;
   const hipX = 0.082;
   const shoulderY = 0.815;
-  const shoulderX = 0.166;
+  const shoulderX = 0.168;
+  const chestY = 0.685; // final del abdomen / base del pecho
   const thigh = 0.235;
   const shin = 0.23;
-  const footLen = 0.125;
+  const footLen = 0.13;
   const upperArm = 0.165;
   const forearm = 0.16;
-  const headR = 0.082;
-  const headY = 0.925;
+  const headR = 0.084;
+  const headY = 0.928;
 
   const cosH = Math.cos(heading);
   const sinH = Math.sin(heading);
@@ -534,34 +566,45 @@ export function buildRig(o = {}) {
     }
     const hx = side * (hipX + spread);
     const hip = [hx, hipY, 0];
-    const knee = [
-      hx,
-      hipY - Math.cos(theta) * thigh,
-      Math.sin(theta) * thigh,
-    ];
+    const knee = [hx, hipY - Math.cos(theta) * thigh, Math.sin(theta) * thigh];
     const shinA = theta - bend;
-    const ankle = [
-      hx,
-      knee[1] - Math.cos(shinA) * shin,
-      knee[2] + Math.sin(shinA) * shin,
+    const ankle = [hx, knee[1] - Math.cos(shinA) * shin, knee[2] + Math.sin(shinA) * shin];
+    if (ankle[1] < 0.05) ankle[1] = 0.05;
+    const toe = [hx * 0.92, Math.max(0.012, ankle[1] - 0.035), ankle[2] + footLen];
+
+    add(hip, knee, 0.142, 'pants', 'leg');
+    // rodilla (refuerzo) y espinilla
+    add(knee, ankle, 0.108, 'pants', 'leg');
+    // calcetín: último tercio de la espinilla
+    const med = [
+      knee[0] + (ankle[0] - knee[0]) * 0.72,
+      knee[1] + (ankle[1] - knee[1]) * 0.72,
+      knee[2] + (ankle[2] - knee[2]) * 0.72,
     ];
-    // el pie no debe hundirse: se levanta el tobillo si hace falta
-    if (ankle[1] < 0.035) ankle[1] = 0.035;
-    const toe = [hx * 0.9, Math.max(0.01, ankle[1] - 0.02), ankle[2] + footLen];
-    add(hip, knee, 0.135, 'pants', 'leg');
-    add(knee, ankle, 0.1, 'pants', 'leg');
-    add(ankle, toe, 0.078, 'shoe', 'foot');
+    add(med, ankle, 0.094, 'sock', 'sock');
+    // bota: talón → puntera y cordones (pieza corta encima)
+    add([ankle[0], Math.max(0.03, ankle[1]), ankle[2] - 0.015], toe, 0.088, 'shoe', 'foot');
+    add(
+      [ankle[0] * 0.6 + toe[0] * 0.4, ankle[1] + 0.035, ankle[2] + footLen * 0.3],
+      [ankle[0] * 0.4 + toe[0] * 0.6, ankle[1] + 0.03, ankle[2] + footLen * 0.62],
+      0.06,
+      'shoeLight',
+      'foot'
+    );
   }
 
-  // --- pelvis / pantalón -----------------------------------------------------
-  add([-hipX - 0.02, hipY - 0.035, 0], [hipX + 0.02, hipY + 0.01, 0], 0.235, 'pants', 'hips');
+  // --- pelvis, cinturón y pantalón -------------------------------------------
+  add([-hipX - 0.02, hipY - 0.04, 0], [hipX + 0.02, hipY + 0.01, 0], 0.238, 'pants', 'hips');
+  add([-hipX - 0.025, hipY + 0.02, 0], [hipX + 0.025, hipY + 0.02, 0], 0.215, 'belt', 'belt');
 
-  // --- tronco ---------------------------------------------------------------
-  const hipC = [0, hipY + 0.02, 0];
+  // --- tronco en dos piezas (abdomen + pecho) --------------------------------
+  const hipC = [0, hipY + 0.025, 0];
+  const chestC = [0, chestY, leanZ(chestY)];
   const shoulderC = [0, shoulderY, leanZ(shoulderY) * 1.02];
-  add(hipC, shoulderC, 0.252, 'jersey', 'torso');
+  add(hipC, chestC, 0.232, 'jersey', 'torso');
+  add(chestC, shoulderC, 0.3, 'jersey', 'chest');
   // cuello
-  add([0, shoulderY - 0.01, leanZ(shoulderY)], [0, shoulderY + 0.035, leanZ(shoulderY)], 0.075, 'skin', 'neck');
+  add([0, shoulderY - 0.005, leanZ(shoulderY)], [0, shoulderY + 0.045, leanZ(shoulderY)], 0.072, 'skin', 'neck');
 
   // --- brazos ---------------------------------------------------------------
   for (const side of [-1, 1]) {
@@ -585,39 +628,43 @@ export function buildRig(o = {}) {
     const sy = shoulderY - 0.015;
     const sz = leanZ(sy);
     const shoulder = [sx, sy, sz];
+    // hombrera / manga
+    add([sx - side * 0.035, sy + 0.012, sz], [sx + side * 0.022, sy - 0.035, sz], 0.128, 'jersey', 'sleeve');
     const elbowP = [
-      sx + side * 0.03,
+      sx + side * 0.028,
       sy - Math.cos(alpha) * upperArm,
       sz + Math.sin(alpha) * upperArm,
     ];
     const foreA = alpha + elbow;
     const hand = [
-      elbowP[0] + side * 0.012,
+      elbowP[0] + side * 0.014,
       elbowP[1] - Math.cos(foreA) * forearm,
       elbowP[2] + Math.sin(foreA) * forearm,
     ];
-    add(shoulder, elbowP, 0.095, 'jersey', 'arm');
-    add(elbowP, hand, 0.078, 'skin', 'forearm');
+    add(shoulder, elbowP, 0.098, 'jersey', 'arm');
+    add(elbowP, hand, 0.08, 'skin', 'forearm');
+    // mano (pequeña cápsula en la dirección del antebrazo)
+    add(hand, [hand[0], hand[1] - Math.cos(foreA) * 0.045, hand[2] + Math.sin(foreA) * 0.045], 0.072, 'skin', 'hand');
   }
 
   // --- cabeza ---------------------------------------------------------------
   const hk = headY;
-  const headC = [0, hk, leanZ(hk) + 0.015];
+  const headC = [0, hk, leanZ(hk) + 0.018];
   const headW = W(...headC);
 
   // --- banderas (flag football) --------------------------------------------
-  const flagSwing = corriendo ? Math.sin(phase * 2) * 0.03 : 0;
+  const flagSwing = corriendo ? Math.sin(phase * 2) * 0.035 : 0;
   add(
-    [hipX + 0.05, hipY - 0.005, -0.03],
-    [hipX + 0.095 + flagSwing, hipY - 0.13, -0.075],
-    0.05,
+    [hipX + 0.045, hipY + 0.015, -0.02],
+    [hipX + 0.1 + flagSwing, hipY - 0.135, -0.085],
+    0.052,
     'flag',
     'flag'
   );
   add(
-    [-hipX - 0.05, hipY - 0.005, -0.03],
-    [-hipX - 0.095 - flagSwing, hipY - 0.13, -0.075],
-    0.05,
+    [-hipX - 0.045, hipY + 0.015, -0.02],
+    [-hipX - 0.1 - flagSwing, hipY - 0.135, -0.085],
+    0.052,
     'flag',
     'flag'
   );
@@ -625,7 +672,9 @@ export function buildRig(o = {}) {
   return {
     parts,
     head: { c: headW, r: headR * h, colorKey: 'skin' },
-    label: W(0, hk + headR + 0.42, leanZ(hk)),
+    label: W(0, hk + headR + 0.45, leanZ(hk)),
+    number: W(0, 0.745, leanZ(0.745) + 0.085),
+    forward: { x: sinH, z: cosH },
     top: W(0, hk + headR, 0),
     ground: { x, z },
     height: h,
