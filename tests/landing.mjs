@@ -22,10 +22,16 @@ ok(/<html lang="es">/.test(html), 'idioma español declarado');
 ok(/rel="canonical" href="https:\/\/flagplays\.onrender\.com\/"/.test(html), 'URL canónica');
 ok(/property="og:image" content="https:\/\/flagplays\.onrender\.com\/landing\/img\/og-flagplays\.jpg"/.test(html), 'imagen Open Graph declarada');
 ok(fs.existsSync(path.join(root, 'landing/img/og-flagplays.jpg')), 'la imagen Open Graph existe');
-ok(/rel="icon" href="logo\.svg"/.test(html), 'favicon declarado');
-ok(/class="marca"/.test(html) && /id="titulo-marca"/.test(html) && /<img src="logo\.svg"[^>]+width="260"/.test(html), 'sección de marca con el logo en grande');
-const logo = leer('landing/logo.svg');
-ok(/viewBox="0 0 512 512"/.test(logo) && /id="fp-tela"/.test(logo) && /id="fp-cinta"/.test(logo) && /id="fp-cuero"/.test(logo) && /Cinturón de flag football/.test(logo) && !/mástil|banderín/i.test(logo), 'logo nuevo: cinturón con flags de flag football y balón americano');
+ok(/rel="icon" href="favicon\.png"/.test(html) && fs.existsSync(path.join(root, 'landing/favicon.png')), 'favicon PNG declarado y presente');
+ok(/rel="apple-touch-icon" href="apple-touch-icon\.png"/.test(html) && fs.existsSync(path.join(root, 'landing/apple-touch-icon.png')), 'icono táctil de Apple propio');
+ok(/class="marca"/.test(html) && /id="titulo-marca"/.test(html) && /<img src="img\/logo-flagplays-512\.webp"[^>]+srcset="img\/logo-flagplays-256\.webp 256w, img\/logo-flagplays-512\.webp 512w"[^>]+width="260"/.test(html), 'sección de marca con el icono 3D en grande y srcset responsive');
+const iconos = [128, 256, 512].map((s) => {
+  const b = fs.readFileSync(path.join(root, `landing/img/logo-flagplays-${s}.webp`));
+  return b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP' && b.length > 1000;
+});
+ok(iconos.every(Boolean), 'icono WanGP en WebP en tres tamaños');
+ok((html.match(/img\/logo-flagplays-128\.webp/g) || []).length === 2 && (gracias.match(/img\/logo-flagplays-128\.webp/g) || []).length === 2, 'cabecera, pie y gracias usan el icono nuevo');
+ok(fs.existsSync(path.join(root, 'landing/apple-touch-icon.png')) && !/logo\.svg/.test(html), 'ya no se usa el logo SVG antiguo');
 
 // La demo no puede tapar la app con el modal de términos, pero la app normal sí debe seguir pidiéndolos.
 ok(/<iframe src="\/index\.html\?demo=1" title="Demo interactiva de FlagPlays" loading="lazy"><\/iframe>/.test(html), 'iframe de demo en modo demo y carga diferida');

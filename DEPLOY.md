@@ -91,14 +91,18 @@ No se envía ningún correo automático (el flujo actual es pago → página de 
 - **Créditos de fotos CC** visibles bajo la galería y en el pie (`#creditos`), con enlaces a las
   fuentes y licencias; también figuran en el documento de licencia. Antes faltaban: es obligatorio
   por las licencias CC BY / BY-SA.
-- **Logo nuevo**: cinturón de flag football con hebilla, dos flags verdes colgando y balón de fútbol americano naranja con cordones, sobre squircle oscuro
-  (`landing/logo.svg`, SVG vectorial con título y descripción). Se usa en cabecera, pie, gracias y
-  favicon, y tiene una **sección de marca propia** (`.marca`, entre funcionalidades y precios) con
-  el logo a 260 px de escritorio / 160–190 px en móvil. La imagen Open Graph se regeneró con él.
+- **Icono 3D generado con WanGP** (Qwen Image 2.1 Turbo 8 Steps, 1024 px): cinturón blanco de
+  flag football con hebilla lima, dos flags verdes colgando, balón americano naranja con cordones,
+  perspectiva dinámica, luz de borde y glow verde. Se eligió entre 4 propuestas y 2 ediciones.
+  Exportado con transparencia a `landing/img/logo-flagplays-{128,256,512}.webp` (5,6 / 13,7 /
+  35 KB), `landing/favicon.png` (128 px) y `landing/apple-touch-icon.png` (180 px, fondo verde).
+  Sustituye al antiguo `landing/logo.svg` (eliminado). Se usa en cabecera, pie y gracias (128 px,
+  WebP), en la **sección de marca** `.marca` con `srcset` de 256/512 px (260 px de escritorio,
+  160–190 px en móvil) y como favicon. La imagen Open Graph se regeneró con el icono nuevo.
 - Accesibilidad: `<main id="contenido">`, enlace «Saltar al contenido», foco visible, alt en
   imágenes, `aria-hidden` en decorativos, `loading="lazy"` en imágenes/iframe, `prefers-reduced-motion`
   respetado, `scroll-margin-top` para anclas y layout sin scroll horizontal a 320–1440 px.
-- Metadatos: canonical, Open Graph/Twitter, favicon SVG, apple-touch-icon, tema y color-scheme.
+- Metadatos: canonical, Open Graph/Twitter, favicon PNG propio, apple-touch-icon, tema y color-scheme.
 - `landing/landing.js` añade barra de progreso de lectura, cabecera reactiva al scroll y reveal escalonado.
   El botón de compra sigue dependiendo de las dos casillas de consentimiento.
 
