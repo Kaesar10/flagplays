@@ -57,6 +57,8 @@ const PAL = {
   ballLight: '#cf8a48',
   ballDark: '#4a250c',
   skins: ['#e9bd93', '#c98d61', '#8f5f42', '#f2cba8', '#a9704c', '#d7a276'],
+  caps: ['#1c2d3a', '#b23a2e', '#2f5d3f', '#3b2f63', '#7a5a1f', '#0f4c5c', '#3a3f45'],
+  bands: ['#c8f169', '#ffd84d', '#ffffff', '#ff8a6a', '#7ad7ff'],
   hair: ['#2a1c12', '#1a1410', '#3b2818', '#14110f', '#4a3320'],
 };
 
@@ -88,6 +90,10 @@ function hashStr(s) {
 // ---------------------------------------------------------------------------
 // Paleta de cada jugador (colores resueltos una vez)
 // ---------------------------------------------------------------------------
+function complexionDe(role) {
+  return { c: 1.13, te: 1.08, dl: 1.1, qb: 0.99, rb: 0.98, lb: 1.0, wr: 0.94, db: 0.93 }[role] || 1;
+}
+
 function buildPalette(play, appearance, theme) {
   const map = new Map();
   for (const p of play.players || []) {
@@ -101,21 +107,33 @@ function buildPalette(play, appearance, theme) {
     const fill = /^#[0-9a-f]{6}$/i.test(vis.fill || '') ? vis.fill : p.team === 'defense' ? '#ff7a5c' : '#f0fbf4';
     const hj = hashStr(p.id + p.label);
     const esDef = p.team === 'defense';
+    // Constitución según la posición (el center es más corpulento que un WR).
+    const base = complexionDe(p.role);
+    const build = base * (0.96 + ((hj >> 5) % 9) * 0.01);
+    const height = 0.975 + ((hj >> 11) % 7) * 0.008;
+    const hairStyle = hj % 6;
     map.set(p.id, {
       jersey: fill,
       fill,
       ink: vis.ink || '#08120c',
-      pants: tone(fill, esDef ? -0.74 : -0.8),
-      sock: tone(fill, esDef ? 0.42 : 0.68),
-      belt: '#0d141a',
-      shoe: '#0d151c',
-      shoeLight: tone(fill, 0.1),
+      shorts: tone(fill, esDef ? -0.76 : -0.82),
+      pants: tone(fill, esDef ? -0.76 : -0.82),
+      sock: esDef ? '#eef3f1' : '#f4faf7',
+      belt: '#0e161d',
+      shoe: '#121a20',
+      sole: '#e8eef0',
+      cap: PAL.caps[(hj >> 2) % PAL.caps.length],
+      band: PAL.bands[(hj >> 4) % PAL.bands.length],
       skin: PAL.skins[hj % PAL.skins.length],
       hair: PAL.hair[(hj >> 3) % PAL.hair.length],
       flag: PAL.flag,
       scale: 0.9 + Math.max(-0.3, Math.min(0.4, ((Number(vis.size) || 1) - 1) * 0.45)),
       isDefense: esDef,
       dot: fill,
+      build,
+      height,
+      hairStyle,
+      beard: ((hj >> 7) % 4) === 0,
     });
   }
   return map;
@@ -455,120 +473,269 @@ function drawShadow(ctx, cam, W, H, x, z, radioYd, alpha = 0.5) {
   ctx.restore();
 }
 
-/** Segmento con volumen: contorno oscuro, cuerpo, luz y brillo. */
-function drawLimb(ctx, cam, W, H, a, b, wYd, color, toneMap) {
+/** Color de una pieza del muñeco a partir de la paleta del jugador. */
+function colorDe(pal, key) {
+  if (key === 'skin') return pal.skin;
+  if (key === 'flag') return pal.flag;
+  if (key === 'hair') return pal.hair;
+  return pal[key] || pal.jersey;
+}
+
+/** Cápsula con sombreado cilíndrico: luz desde arriba-izquierda. */
+function drawCapsule(ctx, cam, W, H, a, b, wYd, color) {
   const pa = projectPoint(cam, a, W, H);
   const pb = projectPoint(cam, b, W, H);
   if (!pa.visible || !pb.visible) return;
   const depth = Math.max(0.5, (pa.depth + pb.depth) / 2);
-  const wpx = Math.max(1.4, (wYd * pa.focal) / depth);
-  const oscuro = toneMap.shade;
-  const claro = toneMap.light;
+  const wpx = Math.max(1.1, (wYd * pa.focal) / depth);
+  const dx = pb.x - pa.x;
+  const dy = pb.y - pa.y;
+  const len = Math.hypot(dx, dy) || 1;
+  let px = -dy / len;
+  let py = dx / len;
+  // +perp siempre hacia la luz (arriba-izquierda de la pantalla)
+  if (px * -0.62 + py * -0.78 < 0) {
+    px = -px;
+    py = -py;
+  }
+  const mx = (pa.x + pb.x) / 2;
+  const my = (pa.y + pb.y) / 2;
+  const g = ctx.createLinearGradient(
+    mx - px * wpx * 0.5,
+    my - py * wpx * 0.5,
+    mx + px * wpx * 0.5,
+    my + py * wpx * 0.5
+  );
+  g.addColorStop(0, tone(color, -0.55));
+  g.addColorStop(0.16, tone(color, -0.28));
+  g.addColorStop(0.42, color);
+  g.addColorStop(0.68, tone(color, 0.26));
+  g.addColorStop(0.86, tone(color, 0.44));
+  g.addColorStop(1, tone(color, 0.06));
   ctx.lineCap = 'round';
-  // contorno / sombra
-  ctx.strokeStyle = oscuro;
+  // contorno oscuro fino (silueta)
+  ctx.strokeStyle = tone(color, -0.78);
+  ctx.lineWidth = wpx + Math.max(1, wpx * 0.07);
+  ctx.beginPath();
+  ctx.moveTo(pa.x, pa.y);
+  ctx.lineTo(pb.x, pb.y);
+  ctx.stroke();
+  // cuerpo sombreado
+  ctx.strokeStyle = g;
   ctx.lineWidth = wpx;
   ctx.beginPath();
   ctx.moveTo(pa.x, pa.y);
   ctx.lineTo(pb.x, pb.y);
   ctx.stroke();
-  // cuerpo
-  ctx.strokeStyle = color;
-  ctx.lineWidth = wpx * 0.78;
-  ctx.beginPath();
-  ctx.moveTo(pa.x, pa.y);
-  ctx.lineTo(pb.x, pb.y);
-  ctx.stroke();
-  // brillo desplazado hacia la luz (arriba-izquierda)
-  const dx = pb.x - pa.x;
-  const dy = pb.y - pa.y;
-  const l = Math.hypot(dx, dy) || 1;
-  const nx = -dy / l;
-  const ny = dx / l;
-  const sign = nx + ny > 0 ? -1 : 1;
-  const off = wpx * 0.2 * sign;
-  ctx.strokeStyle = claro;
-  ctx.globalAlpha = 0.42;
-  ctx.lineWidth = wpx * 0.24;
-  ctx.beginPath();
-  ctx.moveTo(pa.x + nx * off, pa.y + ny * off);
-  ctx.lineTo(pb.x + nx * off, pb.y + ny * off);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
 }
 
-function drawPlayer(ctx, cam, W, H, rig, pal, toneMapFor, numberText = '') {
-  // piezas de lejos a cerca
-  const parts = rig.parts
-    .map((p) => {
-      const a = projectPoint(cam, p.a, W, H);
-      const b = projectPoint(cam, p.b, W, H);
-      return { p, depth: (a.depth + b.depth) / 2, a, b };
-    })
-    .filter((x) => x.a.visible && x.b.visible)
-    .sort((x, y) => y.depth - x.depth);
+/** Esfera sombreada (hombros, codos, rodillas…). */
+function drawSphere(ctx, cam, W, H, c, rYd, color) {
+  const p = projectPoint(cam, c, W, H);
+  if (!p.visible) return;
+  const r = Math.max(1.2, (rYd * p.focal) / Math.max(0.5, p.depth));
+  const g = ctx.createRadialGradient(p.x - r * 0.36, p.y - r * 0.4, r * 0.08, p.x, p.y, r * 1.05);
+  g.addColorStop(0, tone(color, 0.42));
+  g.addColorStop(0.45, color);
+  g.addColorStop(0.85, tone(color, -0.36));
+  g.addColorStop(1, tone(color, -0.58));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, r * 1.05, 0, Math.PI * 2);
+  ctx.fill();
+}
 
-  for (const { p } of parts) {
-    const base = p.colorKey === 'skin' ? pal.skin : p.colorKey === 'flag' ? pal.flag : pal[p.colorKey] || pal.fill;
-    drawLimb(ctx, cam, W, H, p.a, p.b, p.w, base, toneMapFor(base));
+/** Cabeza con orejas, pelo/casco, cinta y cara (si mira a la cámara). */
+function drawHead(ctx, cam, W, H, rig, pal) {
+  const pc = projectPoint(cam, rig.head.c, W, H);
+  if (!pc.visible) return;
+  const r = Math.max(2.4, (rig.head.r * pc.focal) / Math.max(0.5, pc.depth));
+  const gx = rig.ground?.x ?? 0;
+  const gz = rig.ground?.z ?? 0;
+  const ex = cam.eye.x - gx;
+  const ez = cam.eye.z - gz;
+  const el = Math.hypot(ex, ez) || 1;
+  const mira = rig.forward ? (rig.forward.x * ex + rig.forward.z * ez) / el : 0;
+  const style = pal.hairStyle || 0;
+  const hair = pal.hair;
+
+  // pelo largo / afro: volumen detrás de la cabeza
+  if (style === 4) {
+    ctx.fillStyle = tone(hair, -0.15);
+    ctx.beginPath();
+    ctx.ellipse(pc.x, pc.y - r * 0.12, r * 1.18, r * 1.22, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // cabeza (con pelo/casco)
-  const hc = projectPoint(cam, rig.head.c, W, H);
-  if (hc.visible) {
-    const r = Math.max(2, (rig.head.r * hc.focal) / Math.max(0.5, hc.depth));
-    // cuello ya es una pieza; cabeza:
-    ctx.save();
+  // orejas
+  ctx.fillStyle = tone(pal.skin, -0.22);
+  for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.arc(hc.x, hc.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = tone(pal.skin, -0.22);
+    ctx.ellipse(pc.x + side * r * 0.86, pc.y + r * 0.1, r * 0.22, r * 0.3, 0, 0, Math.PI * 2);
     ctx.fill();
-    // cara iluminada
-    const g = ctx.createRadialGradient(hc.x - r * 0.35, hc.y - r * 0.25, r * 0.15, hc.x, hc.y, r * 1.05);
-    g.addColorStop(0, tone(pal.skin, 0.18));
-    g.addColorStop(0.7, pal.skin);
-    g.addColorStop(1, tone(pal.skin, -0.3));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(hc.x, hc.y, r * 0.96, 0, Math.PI * 2);
-    ctx.fill();
-    // pelo / casquete superior (recortado al círculo)
-    ctx.beginPath();
-    ctx.arc(hc.x, hc.y, r, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.fillStyle = pal.hair;
-    ctx.beginPath();
-    ctx.ellipse(hc.x, hc.y - r * 0.55, r * 1.02, r * 0.7, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+  }
 
-    // cara: ojos y boca solo cuando el muñeco mira hacia la cámara
-    const gx = rig.ground?.x ?? 0;
-    const gz = rig.ground?.z ?? 0;
-    const ex = cam.eye.x - gx;
-    const ez = cam.eye.z - gz;
-    const el = Math.hypot(ex, ez) || 1;
-    const mira = rig.forward ? (rig.forward.x * ex + rig.forward.z * ez) / el : 0;
-    if (mira > 0.4 && r > 5) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(20,14,10,0.85)';
+  // cabeza (óvalo con luz)
+  const g = ctx.createRadialGradient(pc.x - r * 0.34, pc.y - r * 0.42, r * 0.12, pc.x, pc.y, r * 1.15);
+  g.addColorStop(0, tone(pal.skin, 0.32));
+  g.addColorStop(0.5, pal.skin);
+  g.addColorStop(0.88, tone(pal.skin, -0.26));
+  g.addColorStop(1, tone(pal.skin, -0.46));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(pc.x, pc.y, r * 0.88, r * 1.05, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // pelo / casco / cinta
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(pc.x, pc.y, r * 0.88, r * 1.05, 0, 0, Math.PI * 2);
+  ctx.clip();
+  if (style === 0 || style === 5) {
+    // corto
+    ctx.fillStyle = hair;
+    ctx.beginPath();
+    ctx.ellipse(pc.x, pc.y - r * 0.62, r * 1.02, r * 0.66, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (style === 1) {
+    // rapado
+    ctx.fillStyle = hair;
+    ctx.beginPath();
+    ctx.ellipse(pc.x, pc.y - r * 0.7, r * 0.98, r * 0.46, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (style === 2) {
+    // rizos
+    ctx.fillStyle = hair;
+    for (const [ox, oy, rr] of [
+      [-0.62, -0.5, 0.42],
+      [-0.2, -0.82, 0.46],
+      [0.3, -0.84, 0.44],
+      [0.66, -0.46, 0.4],
+      [0.0, -0.4, 0.52],
+    ]) {
       ctx.beginPath();
-      ctx.arc(hc.x - r * 0.33, hc.y + r * 0.08, Math.max(0.9, r * 0.1), 0, Math.PI * 2);
-      ctx.arc(hc.x + r * 0.33, hc.y + r * 0.08, Math.max(0.9, r * 0.1), 0, Math.PI * 2);
+      ctx.arc(pc.x + ox * r, pc.y + oy * r, rr * r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(70,40,26,0.75)';
-      ctx.lineWidth = Math.max(0.8, r * 0.09);
+    }
+  } else if (style === 3) {
+    // gorra
+    ctx.fillStyle = pal.cap;
+    ctx.beginPath();
+    ctx.ellipse(pc.x, pc.y - r * 0.42, r * 1.02, r * 0.86, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = tone(pal.cap, -0.22);
+    ctx.beginPath();
+    ctx.ellipse(pc.x + (mira >= 0 ? r * 0.1 : -r * 0.1), pc.y - r * 0.3, r * 1.12, r * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // melena: también tapa la nuca
+    ctx.fillStyle = hair;
+    ctx.beginPath();
+    ctx.ellipse(pc.x, pc.y + r * 0.05, r * 0.95, r * 1.0, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // de espaldas el pelo cubre la nuca
+  if (mira < -0.25 && style !== 3) {
+    ctx.fillStyle = hair;
+    ctx.beginPath();
+    ctx.ellipse(pc.x, pc.y + r * 0.12, r * 0.92, r * 0.95, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // cinta del pelo
+  if (style === 5) {
+    ctx.fillStyle = pal.band;
+    ctx.fillRect(pc.x - r, pc.y - r * 0.5, r * 2, r * 0.26);
+  }
+  ctx.restore();
+
+  if (r < 4.5) return;
+
+  if (mira > 0.3) {
+    // cejas
+    ctx.strokeStyle = tone(hair, 0.1);
+    ctx.lineWidth = Math.max(0.8, r * 0.085);
+    ctx.lineCap = 'round';
+    for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.moveTo(hc.x - r * 0.2, hc.y + r * 0.42);
-      ctx.quadraticCurveTo(hc.x, hc.y + r * 0.56, hc.x + r * 0.2, hc.y + r * 0.42);
+      ctx.moveTo(pc.x + side * r * 0.52, pc.y - r * 0.02);
+      ctx.lineTo(pc.x + side * r * 0.16, pc.y - r * 0.08);
       ctx.stroke();
+    }
+    // ojos: blanco + pupila
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = 'rgba(250,250,246,0.92)';
+      ctx.beginPath();
+      ctx.ellipse(pc.x + side * r * 0.3, pc.y + r * 0.14, r * 0.15, r * 0.11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1b1512';
+      ctx.beginPath();
+      ctx.arc(pc.x + side * r * 0.3, pc.y + r * 0.14, r * 0.075, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // nariz
+    ctx.strokeStyle = tone(pal.skin, -0.36);
+    ctx.lineWidth = Math.max(0.7, r * 0.07);
+    ctx.beginPath();
+    ctx.moveTo(pc.x + r * 0.02, pc.y + r * 0.2);
+    ctx.lineTo(pc.x + r * 0.09, pc.y + r * 0.38);
+    ctx.stroke();
+    // boca
+    ctx.strokeStyle = tone(pal.skin, -0.52);
+    ctx.lineWidth = Math.max(0.8, r * 0.085);
+    ctx.beginPath();
+    ctx.moveTo(pc.x - r * 0.22, pc.y + r * 0.56);
+    ctx.quadraticCurveTo(pc.x, pc.y + r * 0.68, pc.x + r * 0.22, pc.y + r * 0.56);
+    ctx.stroke();
+    // barba
+    if (pal.beard) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(pc.x, pc.y, r * 0.88, r * 1.05, 0, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = hair;
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.ellipse(pc.x, pc.y + r * 0.95, r * 0.92, r * 0.6, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
   }
+}
 
-  // dorsal en el pecho (si el jugador tiene número)
+/** Jugador completo: piezas sombreadas, cabeza y dorsal. */
+function drawPlayer(ctx, cam, W, H, rig, pal, numberText = '') {
+  const gx = rig.ground?.x ?? 0;
+  const gz = rig.ground?.z ?? 0;
+  const ex = cam.eye.x - gx;
+  const ez = cam.eye.z - gz;
+  const el = Math.hypot(ex, ez) || 1;
+  const mira = rig.forward ? (rig.forward.x * ex + rig.forward.z * ez) / el : 0;
+
+  // todas las piezas (cápsulas + esferas) ordenadas de lejos a cerca
+  const items = [];
+  for (const p of rig.parts) {
+    const pa = projectPoint(cam, p.a, W, H);
+    const pb = projectPoint(cam, p.b, W, H);
+    if (!pa.visible || !pb.visible) continue;
+    items.push({ tipo: 'cap', p, depth: (pa.depth + pb.depth) / 2 });
+  }
+  for (const sp of rig.spheres || []) {
+    const pc = projectPoint(cam, sp.c, W, H);
+    if (!pc.visible) continue;
+    items.push({ tipo: 'sph', p: sp, depth: pc.depth });
+  }
+  items.sort((a, b) => b.depth - a.depth);
+  for (const it of items) {
+    if (it.tipo === 'sph') drawSphere(ctx, cam, W, H, it.p.c, it.p.r, colorDe(pal, it.p.colorKey));
+    else drawCapsule(ctx, cam, W, H, it.p.a, it.p.b, it.p.w, colorDe(pal, it.p.colorKey));
+  }
+
+  drawHead(ctx, cam, W, H, rig, pal);
+
+  // dorsal: pecho si mira a la cámara; espalda si está de espaldas
   if (numberText) {
-    const np = projectPoint(cam, rig.number, W, H);
+    const anchor = mira >= -0.1 ? rig.numberFront : rig.numberBack;
+    const np = projectPoint(cam, anchor, W, H);
     if (np.visible) {
       const fs = Math.max(5, Math.min(34, 0.3 * np.scale));
       if (fs >= 6) {
@@ -577,7 +744,7 @@ function drawPlayer(ctx, cam, W, H, rig, pal, toneMapFor, numberText = '') {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = pal.ink || '#08120c';
-        ctx.globalAlpha = 0.92;
+        ctx.globalAlpha = 0.94;
         ctx.fillText(numberText, np.x, np.y);
         ctx.restore();
       }
@@ -931,6 +1098,8 @@ export function createScene(play, opts = {}) {
         phase: s.phase,
         speed: s.speed,
         scale: pal.scale,
+        build: pal.build || 1,
+        height: pal.height || 1,
         pose,
       });
       items.push({
@@ -950,7 +1119,7 @@ export function createScene(play, opts = {}) {
 
     for (const it of items) {
       if (it.tipo === 'balon') drawBall(ctx, cam, W, H, snap.ball, time);
-      else drawPlayer(ctx, cam, W, H, it.rig, it.pal, toneMapFor, it.number);
+      else drawPlayer(ctx, cam, W, H, it.rig, it.pal, it.number);
     }
     if (state.options.labels) {
       for (const it of items) {

@@ -252,4 +252,34 @@ const finBall = st.sample(fin.t1 + 0.05).ball;
 ok(finBall && Math.abs(finBall.x - fin.x1) < 2, 'el balón acaba donde termina el vuelo');
 
 
+
+// ---------- muñecos detallados (nivel 3) ---------------------------------------
+const kinds = new Set(rig.parts.map((p) => p.kind));
+const ckeys = new Set(rig.parts.map((p) => p.colorKey));
+ok(ckeys.has('shorts') && ckeys.has('sock') && ckeys.has('jersey') && kinds.has('hand') && kinds.has('sleeve'), 'ropa: pantalón corto, calcetín, manga y mano');
+ok(kinds.has('sock') && kinds.has('sleeve') && kinds.has('hand'), 'piezas nuevas de calcetín, manga y mano');
+ok(Array.isArray(rig.spheres) && rig.spheres.length >= 8, `articulaciones como esferas (${rig.spheres.length})`);
+ok(rig.spheres.some((s) => s.kind === 'shoulder') && rig.spheres.some((s) => s.kind === 'knee'), 'hombros y rodillas con volumen');
+ok(rig.spheres.every((s) => finito(s.c) && s.r > 0 && s.r < 0.3), 'esferas válidas');
+const flaco = buildRig({ x: 0, z: 0, build: 0.9 });
+const fuerte = buildRig({ x: 0, z: 0, build: 1.2 });
+const anchoTorso = (r) => r.parts.find((p) => p.kind === 'chest').w;
+ok(anchoTorso(fuerte) > anchoTorso(flaco) * 1.2, 'la constitución cambia la anchura del muñeco');
+ok(fuerte.parts.find((p) => p.kind === 'chest').a.y === rig.parts.find((p) => p.kind === 'chest').a.y, 'la constitución no cambia la altura');
+ok(rig.numberFront.z !== rig.numberBack.z, 'dorsal delantero y trasero en sitios distintos');
+ok(!!rig.forward && Math.abs(rig.forward.x) < 0.01 && Math.abs(rig.forward.z - 1) < 0.01, 'el muñeco sabe hacia dónde mira');
+
+// el pie acompaña a la espinilla: con la pierna recogida atrás la bota no
+// queda siempre horizontal hacia delante
+let piesRaros = 0;
+for (const ph of [0, 0.8, 1.6, 2.4, 3.2, 4.0, 4.8, 5.6]) {
+  const r = buildRig({ x: 0, z: 0, heading: 0, phase: ph, speed: 7.5 });
+  for (const f of r.parts.filter((p) => p.kind === 'foot')) {
+    if (!finito(f.a) || !finito(f.b) || f.b.y < 0.01) piesRaros += 1;
+    if (Math.abs(f.b.y - f.a.y) < -0.2) piesRaros += 1;
+  }
+}
+ok(piesRaros === 0, 'las botas siguen la orientación de la pierna y no se hunden');
+
+
 console.log(`\nVista 3D: ${n} comprobaciones en verde.`);
