@@ -366,3 +366,20 @@
 body.v3-pro-open {
   overflow: hidden;
 }
+
+
+/* Viñeta cinematográfica sobre el canvas WebGL (debajo de etiquetas y chips) */
+.v3-pro-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 46%, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.42) 100%);
+}
+.v3-pro-stage .v3-quads {
+  z-index: 3;
+}
+.v3-pro-stage .v3-hint {
+  z-index: 4;
+}

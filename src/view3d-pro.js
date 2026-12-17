@@ -88,38 +88,66 @@ export function webglSupported() {
 }
 
 // ---------------------------------------------------------------------------
-// Carga del modelo (una sola vez; se cachea entre aperturas)
+// Carga de los personajes (una sola vez; se cachea entre aperturas)
+// Modelos: Quaternius «Animated Men/Women» (Smooth) — CC0.
 // ---------------------------------------------------------------------------
-let xbotPromise = null;
-function loadXbot() {
-  if (!xbotPromise) {
-    xbotPromise = new Promise((resolve, reject) => {
-      let done = false;
-      const fail = (e) => {
-        if (done) return;
-        done = true;
-        xbotPromise = null;
-        reject(e || new Error('modelo 3D no disponible'));
-      };
-      try {
-        const loader = new GLTFLoader();
-        loader.load(
-          './vendor/models/Xbot.glb',
-          (gltf) => {
-            if (done) return;
-            done = true;
-            resolve(gltf);
-          },
-          undefined,
-          fail
-        );
-      } catch (e) {
-        fail(e);
-      }
-      setTimeout(() => fail(new Error('tiempo de espera del modelo 3D')), 25000);
-    });
+const CAST = [
+  { key: 'hombre', url: './vendor/models/ql-male-casual.glb', h: 1.98 },
+  { key: 'mujer-tank', url: './vendor/models/ql-female-tanktop.glb', h: 1.86 },
+  { key: 'mujer-casual', url: './vendor/models/ql-female-casual.glb', h: 1.86 },
+];
+const CAST_BY_HASH = [0, 0, 0, 0, 0, 1, 1, 2]; // 5/8 hombres, 2/8 mujer tank, 1/8 mujer casual
+let castPromise = null;
+function loadCast() {
+  if (!castPromise) {
+    castPromise = Promise.all(
+      CAST.map(
+        (v) =>
+          new Promise((resolve, reject) => {
+            let done = false;
+            let timer = 0;
+            const fail = (e) => {
+              if (done) return;
+              done = true;
+              clearTimeout(timer);
+              castPromise = null;
+              reject(e || new Error('modelo 3D no disponible'));
+            };
+            try {
+              new GLTFLoader().load(
+                v.url,
+                (gltf) => {
+                  if (done) return;
+                  done = true;
+                  clearTimeout(timer);
+                  // altura real del modelo en postura de reposo (para escalarlo)
+                  let minY = Infinity;
+                  let maxY = -Infinity;
+                  gltf.scene.traverse((o) => {
+                    if (o.isMesh && o.geometry) {
+                      o.geometry.computeBoundingBox();
+                      const bb = o.geometry.boundingBox;
+                      if (bb) {
+                        minY = Math.min(minY, bb.min.y);
+                        maxY = Math.max(maxY, bb.max.y);
+                      }
+                    }
+                  });
+                  const hModel = Number.isFinite(maxY - minY) && maxY - minY > 1 ? maxY - minY : 4.7;
+                  resolve({ ...v, gltf, hModel, restMinY: Number.isFinite(minY) ? minY : 0 });
+                },
+                undefined,
+                fail
+              );
+            } catch (e) {
+              fail(e);
+            }
+            timer = setTimeout(() => fail(new Error('tiempo de espera del modelo 3D')), 30000);
+          })
+      )
+    );
   }
-  return xbotPromise;
+  return castPromise;
 }
 
 // ---------------------------------------------------------------------------
@@ -255,6 +283,56 @@ function buildFieldTexture(play, fld, routeLines, showRoutes) {
   tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
+}
+
+/** Textura de tribuna: gradas oscuras con público discreto (noche). */
+function crowdTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = 1024;
+  cv.height = 256;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#0a1714');
+  g.addColorStop(1, '#060f0d');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1024, 256);
+  let seed = 987654321;
+  const rnd = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+  // colores apagados de abrigo + algún toque de equipo
+  const muted = ['#3d4a47', '#4d4034', '#39464d', '#463a40', '#4a4636', '#2f3d38', '#5a4a3a', '#3c4a5a', '#51443f', '#2c3a33'];
+  const pop = ['#c8f169', '#ffd84d', '#ff8a6a', '#7ad7ff', '#f4fff9'];
+  const rows = 7;
+  for (let r = 0; r < rows; r += 1) {
+    const y = 24 + r * 32;
+    // fila de asientos (línea tenue)
+    ctx.fillStyle = 'rgba(120,150,140,0.08)';
+    ctx.fillRect(0, y + 15, 1024, 2);
+    for (let x = -10; x < 1024; x += 26 + rnd() * 16) {
+      if (rnd() < 0.16) continue;
+      const esPop = rnd() < 0.1;
+      ctx.globalAlpha = esPop ? 0.5 + rnd() * 0.25 : 0.42 + rnd() * 0.3;
+      ctx.fillStyle = esPop ? pop[Math.floor(rnd() * pop.length)] : muted[Math.floor(rnd() * muted.length)];
+      // cabeza
+      ctx.beginPath();
+      ctx.arc(x + 4, y, 4.2 + rnd() * 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      // hombros / abrigo
+      ctx.fillRect(x - 3, y + 4, 14, 11);
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.fillStyle = '#050d0b';
+  ctx.fillRect(0, 246, 1024, 10);
+  ctx.fillStyle = 'rgba(200,241,105,0.5)';
+  ctx.fillRect(0, 246, 1024, 2.5);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
 }
 
 /** Punto redondo suave para la línea de puntitos del pase. */
@@ -432,6 +510,7 @@ const CAMERAS = [
   { id: 'sky', label: 'Aérea', yaw: 0, pitch: 58, dist: 26, ty: 0, tz: 0, fz: 0.55, focus: 'all' },
   { id: 'qb', label: 'QB', yaw: 0, pitch: 14, dist: 13.5, ty: 1.2, tz: 0, fz: 4.8, focus: 'qb' },
   { id: 'side', label: 'Lateral', yaw: 88, pitch: 10, dist: 26, ty: 1.25, tz: 0, fz: 0.5, focus: 'all' },
+  { id: 'ball', label: 'Balón', yaw: 42, pitch: 16, dist: 13, ty: 1.2, tz: 0, fz: 0, focus: 'ball' },
 ];
 const MULTI_CAMS = ['tv', 'sky', 'qb', 'side'];
 const TOUR = ['tv', 'qb', 'sky', 'side'];
@@ -595,7 +674,7 @@ export async function openView3DPro(opts = {}) {
   let H = 600;
   let dpr = 1;
   let mixer = null;
-  const SPEEDS = [0.5, 1, 1.5, 2];
+  const SPEEDS = [0.25, 0.5, 1, 1.5, 2];
 
   const sceneState = {
     multi: false,
@@ -626,8 +705,16 @@ export async function openView3DPro(opts = {}) {
 
   function followTarget(c, snap) {
     const meta = sampler.meta;
-    if (c.focus === 'qb' && meta.throwerId && snap.players[meta.throwerId]) {
-      const q = snap.players[meta.throwerId];
+    if (c.focus === 'ball' && snap.ball && snap.ball.visible) {
+      return {
+        x: clamp(snap.ball.x, -fld.half * 0.8, fld.half * 0.8),
+        y: clamp(snap.ball.y + 0.25, 0.95, 3.8),
+        z: clamp(snap.ball.z, -3, fld.depth - 1),
+      };
+    }
+    const qid = meta.carrierId || meta.qbId || meta.throwerId;
+    if (c.focus === 'qb' && qid && snap.players[qid]) {
+      const q = snap.players[qid];
       let cx = q.x;
       let cz = q.z;
       if (meta.targetId && meta.targetId !== meta.throwerId && snap.players[meta.targetId]) {
@@ -683,9 +770,9 @@ export async function openView3DPro(opts = {}) {
     return null;
   }
 
-  let gltf = null;
+  let cast = null;
   try {
-    gltf = await loadXbot();
+    cast = await loadCast();
   } catch {
     try {
       renderer.dispose();
@@ -698,8 +785,24 @@ export async function openView3DPro(opts = {}) {
   if (closed) return null;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(COL.bg);
-  scene.fog = new THREE.Fog(COL.fog, 38, 85);
+  {
+    // cielo nocturno con degradado (de casi negro arriba a verde profundo abajo)
+    const skyCv = document.createElement('canvas');
+    skyCv.width = 8;
+    skyCv.height = 256;
+    const sc = skyCv.getContext('2d');
+    const sg = sc.createLinearGradient(0, 0, 0, 256);
+    sg.addColorStop(0, '#020a08');
+    sg.addColorStop(0.5, '#07160f');
+    sg.addColorStop(0.8, '#0d251b');
+    sg.addColorStop(1, '#143a2a');
+    sc.fillStyle = sg;
+    sc.fillRect(0, 0, 8, 256);
+    const skt = new THREE.CanvasTexture(skyCv);
+    skt.colorSpace = THREE.SRGBColorSpace;
+    scene.background = skt;
+  }
+  scene.fog = new THREE.Fog('#0b1e18', 46, 130);
 
   // luces
   const hemi = new THREE.HemisphereLight(0xdcebff, 0x1f3a29, 0.85);
@@ -789,11 +892,86 @@ export async function openView3DPro(opts = {}) {
     fieldTexts.add(sp);
   }
 
+  // ------------------------------------------------------------- estadio
+  // Tribunas con público a los lados y al fondo, muro perimetral y torres de luz.
+  {
+    const crowdTex = crowdTexture();
+    const crowdMat = new THREE.MeshStandardMaterial({ map: crowdTex, color: new THREE.Color('#c4cfc9'), roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+    const wallMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#0a1814'), roughness: 0.9, side: THREE.DoubleSide });
+    const railMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#1a2f27'), roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
+    function quad(p1, p2, p3, p4, mat, uRep = 1) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([...p1, ...p2, ...p3, ...p4], 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, uRep, 0, uRep, 1, 0, 1], 2));
+      g.setIndex([0, 1, 2, 0, 2, 3]);
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat);
+      m.receiveShadow = false;
+      scene.add(m);
+      return m;
+    }
+    const H = 0.55; // alto del muro delantero
+    const yTop = 6.2;
+    // gradas laterales (x = ±)
+    for (const side of [-1, 1]) {
+      const x0 = side * (fld.half + 2.3);
+      const x1 = side * (fld.half + 11.5);
+      const z0 = -fld.behind - 8;
+      const z1 = fld.depth + 8;
+      // público (plano inclinado)
+      quad([x0, H, z0], [x0, H, z1], [x1, yTop, z1], [x1, yTop, z0], crowdMat, (z1 - z0) / 13);
+      // muro delantero
+      quad([x0, 0, z0], [x0, 0, z1], [x0, H, z1], [x0, H, z0], wallMat);
+      // remate superior
+      quad([x1, yTop, z0], [x1, yTop, z1], [x1, yTop + 0.5, z1], [x1, yTop + 0.5, z0], railMat);
+      // parte de atrás (tapa el cielo)
+      quad([x1 + side * 0.6, 0, z0], [x1 + side * 0.6, 0, z1], [x1 + side * 0.6, yTop + 1.4, z1], [x1 + side * 0.6, yTop + 1.4, z0], wallMat);
+    }
+    // gradas de fondo (detrás de la end zone) y de la banda cercana
+    for (const [zf, zb, zdir] of [
+      [fld.depth + 2.2, fld.depth + 10.5, 1],
+      [-fld.behind - 2.2, -fld.behind - 10.5, -1],
+    ]) {
+      const xa = -(fld.half + 9);
+      const xb = fld.half + 9;
+      quad([xa, H, zf], [xb, H, zf], [xb, yTop, zb], [xa, yTop, zb], crowdMat, (xb - xa) / 13);
+      quad([xa, 0, zf], [xb, 0, zf], [xb, H, zf], [xa, H, zf], wallMat);
+      quad([xa, yTop, zb], [xb, yTop, zb], [xb, yTop + 0.5, zb], [xa, yTop + 0.5, zb], railMat);
+      const zback = zb + zdir * 0.6;
+      quad([xa, 0, zback], [xb, 0, zback], [xb, yTop + 1.4, zback], [xa, yTop + 1.4, zback], wallMat);
+    }
+
+    // torres de luz en las cuatro esquinas
+    const poleMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#0f1d19'), roughness: 0.5, metalness: 0.5 });
+    const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff3cf') });
+    const poleGeo = new THREE.CylinderGeometry(0.11, 0.16, 12.5, 8);
+    const lampGeo = new THREE.BoxGeometry(2.6, 1.0, 0.35);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const px = sx * (fld.half + 11.2);
+        const pz = sz > 0 ? fld.depth + 9.2 : -fld.behind - 9.2;
+        const pole = new THREE.Mesh(poleGeo, poleMat);
+        pole.position.set(px, 6.25, pz);
+        scene.add(pole);
+        const lamp = new THREE.Mesh(lampGeo, lampMat);
+        lamp.position.set(px, 12.6, pz);
+        lamp.lookAt(0, 0, (fld.depth - fld.behind) / 2);
+        scene.add(lamp);
+        // halo suave
+        const halo = new THREE.Sprite(
+          new THREE.SpriteMaterial({ map: dotTexture(), color: 0xfff0c8, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })
+        );
+        halo.position.set(px, 12.6, pz);
+        halo.scale.set(9, 9, 1);
+        scene.add(halo);
+      }
+    }
+  }
+
   // ------------------------------------------------------------- jugadores
-  const sharedMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.03 });
   const players = [];
   const playersById = new Map();
-  const allBones = new Map();
+  const matCache = new Map();
 
   function makePalette(p) {
     let vis;
@@ -805,57 +983,84 @@ export async function openView3DPro(opts = {}) {
     const fill = /^#[0-9a-f]{6}$/i.test(vis.fill || '') ? vis.fill : p.team === 'defense' ? '#ff7a5c' : '#f0fbf4';
     const hj = hashStr(p.id + p.label);
     const esDef = p.team === 'defense';
+    const [r, g, b] = hexToRgb(fill);
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     return {
       jersey: fill,
-      shorts: tone(fill, esDef ? -0.76 : -0.82),
+      pants: tone(fill, esDef ? -0.8 : -0.84),
       sock: COL.sock,
       shoe: COL.shoe,
       skin: SKINS[hj % SKINS.length],
       hair: HAIRS[(hj >> 3) % HAIRS.length],
       dot: fill,
-      ink: vis.ink || '#08120c',
-      size: 0.92 + Math.max(-0.25, Math.min(0.35, ((Number(vis.size) || 1) - 1) * 0.4)),
-      hairStyle: hj % 5,
+      ink: lum > 0.5 ? '#0a1410' : '#f4fff9',
+      numInk: lum > 0.55 ? tone(fill, -0.86) : '#f4fff9',
+      size: 0.95 + Math.max(-0.11, Math.min(0.13, ((Number(vis.size) || 1) - 1) * 0.22)),
+      variant: (hj >> 2) % 8,
+      num: String(p.number ?? '').trim() || '',
       hj,
     };
   }
 
-  // Geometrías base del modelo (para clonar y colorear)
-  const baseMeshes = [];
-  gltf.scene.traverse((o) => {
-    if (o.isSkinnedMesh) baseMeshes.push(o);
-  });
+  function matFor(hex, rough) {
+    const key = `${hex}|${rough}`;
+    let m = matCache.get(key);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: rough, metalness: 0.0 });
+      matCache.set(key, m);
+    }
+    return m;
+  }
+  function partDeMaterial(name) {
+    const n = String(name || '').toLowerCase();
+    if (n.includes('skin')) return 'skin';
+    if (n.includes('eye') || n.includes('brow') || n.includes('teeth')) return 'eye';
+    if (n.includes('hair')) return 'hair';
+    if (n.includes('shirt') || n.includes('jacket')) return 'jersey';
+    if (n.includes('pant')) return 'pants';
+    if (n.includes('sock')) return 'sock';
+    if (n.includes('shoe')) return 'shoe';
+    return 'jersey';
+  }
 
   for (const p of play.players || []) {
     if (!p || !p.id) continue;
     const pal = makePalette(p);
-    const inst = skeletonClone(gltf.scene);
+    const v = cast[CAST_BY_HASH[pal.variant] || 0] || cast[0];
+    if (!v) continue;
+    const inst = skeletonClone(v.gltf.scene);
     const meshes = [];
     inst.traverse((o) => {
-      if (o.isSkinnedMesh) {
-        // geometría propia con colores de este jugador
-        const g = o.geometry.clone();
-        colorizeGeometry(g, o.skeleton, pal);
-        o.geometry = g;
-        o.material = sharedMat;
-        o.castShadow = true;
-        o.receiveShadow = false;
-        o.frustumCulled = false;
-        meshes.push(o);
-      }
+      if (!o.isMesh && !o.isSkinnedMesh) return;
+      const part = partDeMaterial(o.material?.name || '');
+      let m;
+      if (part === 'skin') m = matFor(pal.skin, 0.6);
+      else if (part === 'eye') m = matFor('#1a1310', 0.35);
+      else if (part === 'hair') m = matFor(pal.hair, 0.55);
+      else if (part === 'pants') m = matFor(pal.pants, 0.92);
+      else if (part === 'sock') m = matFor(pal.sock, 0.9);
+      else if (part === 'shoe') m = matFor(pal.shoe, 0.55);
+      else m = matFor(pal.jersey, 0.86);
+      o.material = m;
+      o.castShadow = true;
+      o.receiveShadow = true;
+      o.frustumCulled = false;
+      meshes.push(o);
     });
     const wrapper = new THREE.Group();
-    inst.scale.setScalar(1.0936); // 1 m = 1,0936 yd → 1,81 m ≈ 1,98 yd
+    const scl = ((v.h || 1.98) / (v.hModel || 4.7)) * pal.size;
+    inst.scale.setScalar(scl);
+    inst.position.y = -(v.restMinY || 0) * scl;
     wrapper.add(inst);
     scene.add(wrapper);
 
-    // animaciones
+    // animaciones: Idle / Walk / Run del propio variante
     const mix = new THREE.AnimationMixer(inst);
-    const clips = gltf.animations || [];
-    const find = (n) => clips.find((c) => c.name.toLowerCase() === n) || null;
-    const cIdle = find('idle');
-    const cWalk = find('walk');
-    const cRun = find('run');
+    const clips = v.gltf.animations || [];
+    const findClip = (re) => clips.find((c) => re.test(c.name)) || null;
+    const cIdle = findClip(/(^|_)Idle$/i);
+    const cWalk = findClip(/(^|_)Walk$/i);
+    const cRun = findClip(/(^|_)Run$/i);
     const actions = {};
     for (const [k, clip] of Object.entries({ idle: cIdle, walk: cWalk, run: cRun })) {
       if (!clip) continue;
@@ -864,22 +1069,21 @@ export async function openView3DPro(opts = {}) {
       a.setEffectiveWeight(k === 'idle' ? 1 : 0);
       actions[k] = a;
     }
-    // huesos para las poses de lanzar / recibir
-    const getBone = (n) => inst.getObjectByName(n) || inst.getObjectByName('mixamorig:' + n) || inst.getObjectByName('mixamorig' + n);
+    // huesos: UpperArmL/R → LowerArmL/R → PalmL/R (el . se quita al cargar)
+    const bn = (n) => inst.getObjectByName(n) || null;
     const bones = {
-      rArm: getBone('RightArm'),
-      rFore: getBone('RightForeArm'),
-      rHand: getBone('RightHand'),
-      lArm: getBone('LeftArm'),
-      lFore: getBone('LeftForeArm'),
-      lHand: getBone('LeftHand'),
-      spine: getBone('Spine2'),
-      head: getBone('Head'),
+      rArm: bn('UpperArmR'),
+      rFore: bn('LowerArmR'),
+      rPalm: bn('PalmR'),
+      lArm: bn('UpperArmL'),
+      lFore: bn('LowerArmL'),
+      lPalm: bn('PalmL'),
+      torso: bn('Torso'),
+      head: bn('Head'),
+      hips: bn('Hips'),
     };
-    const rest = {};
-    for (const [k, b] of Object.entries(bones)) rest[k] = b ? b.quaternion.clone() : null;
 
-    const pl = { player: p, pal, wrapper, inst, meshes, mixer: mix, actions, bones, rest, label: null };
+    const pl = { player: p, pal, wrapper, inst, meshes, mixer: mix, actions, bones, label: null, numFront: null, numBack: null, scale: scl };
     players.push(pl);
     playersById.set(p.id, pl);
   }
@@ -891,7 +1095,7 @@ export async function openView3DPro(opts = {}) {
     const txt = String(pl.player.label || '').slice(0, 3);
     if (!txt) continue;
     const sp = makeLabelSprite(txt, pl.pal.dot);
-    sp.position.set(0, 2.55, 0);
+    sp.position.set(0, 2.45, 0);
     labelsGroup.add(sp);
     pl.label = sp;
   }
@@ -963,43 +1167,101 @@ export async function openView3DPro(opts = {}) {
   const tmpQ2 = new THREE.Quaternion();
   const ZAXIS = new THREE.Vector3(0, 0, 1);
 
+  // ---- poses de brazos (lanzar / recibir) con "aiming" en espacio mundo ---
+  // Se gira cada hueso para que apunte en una dirección deseada, aplicando la
+  // rotación en el espacio del padre (premultiply). Así el brazo no se retuerce
+  // ni vuelve a la T-pose: parte de la pose de la animación y se superpone.
+  const qId = new THREE.Quaternion();
+  const qA = new THREE.Quaternion();
+  const qP = new THREE.Quaternion();
+  const qD = new THREE.Quaternion();
+  const vA = new THREE.Vector3();
+  const vB = new THREE.Vector3();
+  const vC = new THREE.Vector3();
+  const vDir = new THREE.Vector3();
+
+  function aimBone(bone, child, dirWorld, weight) {
+    if (!bone || !child || weight <= 0.001) return;
+    bone.updateWorldMatrix(true, false);
+    child.updateWorldMatrix(true, false);
+    vA.setFromMatrixPosition(bone.matrixWorld);
+    vB.setFromMatrixPosition(child.matrixWorld);
+    vC.subVectors(vB, vA);
+    if (vC.lengthSq() < 1e-9) return;
+    vC.normalize();
+    qA.setFromUnitVectors(vC, dirWorld);
+    if (weight < 0.999) qA.slerp(qId, 1 - weight);
+    bone.parent.getWorldQuaternion(qP); // con escala incluida: getWorldQuaternion la descompone bien
+    qD.copy(qP).invert().multiply(qA).multiply(qP);
+    bone.quaternion.premultiply(qD);
+    bone.updateWorldMatrix(false, true);
+  }
+
+  /** Dirección local (x: +izquierda del muñeco, y: arriba, z: al frente) → mundo. */
+  function localDir(h, x, y, z) {
+    const c = Math.cos(h);
+    const s = Math.sin(h);
+    return vDir.set(x * c + z * s, y, -x * s + z * c).normalize();
+  }
+
+  function lerp3v(a, b, k) {
+    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  }
+
   function poseOverrides(pl, snap, time) {
-    // gestos de lanzar / recibir: rotación extra sobre los brazos
+    pl.dbg = null;
     const meta = sampler.meta;
+    if (!meta || !pl.bones) return;
     const id = pl.player.id;
-    const { bones, rest } = pl;
-    if (!bones || !rest) return;
-    let throwW = 0;
-    let catchW = 0;
-    if (id === meta.throwerId) {
+    const st = snap.players[id];
+    const h = st ? st.heading : 0;
+    const { bones } = pl;
+    if (!bones.rArm || !bones.rFore || !bones.rPalm || !bones.lArm || !bones.lFore || !bones.lPalm) return;
+    pl.wrapper.updateWorldMatrix(true, true);
+
+    // ---------- lanzador: armar el brazo, soltar y seguir ----------
+    if (meta.throwerId === id && meta.releaseAt != null) {
       const dt = time - meta.releaseAt;
-      if (dt > -0.4 && dt < 0.5) throwW = clamp(1 - Math.abs(dt) / 0.4, 0, 1);
-    }
-    if (id === meta.targetId && meta.catchAt != null) {
-      const dt = time - meta.catchAt;
-      if (dt > -0.45 && dt < 0.5) catchW = clamp(1 - Math.abs(dt) / 0.45, 0, 1);
-    }
-    if (throwW > 0 && bones.rArm) {
-      // brazo derecho hacia delante/arriba
-      const e = new THREE.Euler(-1.9 * throwW, 0.25 * throwW, -0.5 * throwW, 'XYZ');
-      tmpQ.setFromEuler(e);
-      bones.rArm.quaternion.copy(rest.rArm).multiply(tmpQ);
-      if (bones.rFore) {
-        tmpQ2.setFromEuler(new THREE.Euler(-0.9 * throwW, 0, 0, 'XYZ'));
-        bones.rFore.quaternion.copy(rest.rFore).multiply(tmpQ2);
+      if (dt > -0.44 && dt < 0.46) {
+        const wIn = clamp((dt + 0.44) / 0.16, 0, 1);
+        const wOut = clamp(1 - (dt - 0.16) / 0.28, 0, 1);
+        const w = Math.min(wIn, wOut);
+        if (w > 0.001) {
+          const u = clamp((dt + 0.42) / 0.42, 0, 1); // 0 = armado atrás, 1 = suelta
+          const e = u * u * (3 - 2 * u);
+          const f = clamp(dt / 0.28, 0, 1); // seguimiento
+          // brazo derecho (el de lanzar): su derecha es -x
+          let up = lerp3v([-0.55, 0.28, -0.78], [-0.28, 0.55, 0.78], e);
+          up = lerp3v(up, [-0.12, -0.25, 0.96], f);
+          let fo = lerp3v([-0.12, 0.9, 0.12], [-0.12, 0.78, 0.6], e);
+          fo = lerp3v(fo, [-0.05, -0.05, 0.99], f);
+          aimBone(bones.rArm, bones.rFore, localDir(h, up[0], up[1], up[2]), w);
+          aimBone(bones.rFore, bones.rPalm, localDir(h, fo[0], fo[1], fo[2]), w);
+          // brazo izquierdo: señala al receptor (más bajo, no en V)
+          aimBone(bones.lArm, bones.lFore, localDir(h, 0.36, 0.06, 0.93), w * 0.85);
+          aimBone(bones.lFore, bones.lPalm, localDir(h, 0.22, 0.2, 0.95), w * 0.85);
+        }
       }
     }
-    if (catchW > 0) {
-      for (const [arm, fore] of [
-        ['lArm', 'lFore'],
-        ['rArm', 'rFore'],
-      ]) {
-        if (!bones[arm]) continue;
-        tmpQ.setFromEuler(new THREE.Euler(-1.5 * catchW, 0, 0, 'XYZ'));
-        bones[arm].quaternion.copy(rest[arm]).multiply(tmpQ);
-        if (bones[fore]) {
-          tmpQ2.setFromEuler(new THREE.Euler(-0.6 * catchW, 0, 0, 'XYZ'));
-          bones[fore].quaternion.copy(rest[fore]).multiply(tmpQ2);
+
+    // ---------- receptor: abre las manos hacia delante y las recoge ----------
+    if (meta.targetId === id && meta.catchAt != null) {
+      const dt = time - meta.catchAt;
+      if (dt > -0.5 && dt < 0.62) {
+        const wIn = clamp((dt + 0.5) / 0.2, 0, 1);
+        const wOut = clamp(1 - (dt - 0.28) / 0.34, 0, 1);
+        const w = Math.min(wIn, wOut);
+        if (w > 0.001) {
+          const k = clamp(dt / 0.3, 0, 1);
+          for (const [arm, fore, palm, side] of [
+            [bones.lArm, bones.lFore, bones.lPalm, 1],
+            [bones.rArm, bones.rFore, bones.rPalm, -1],
+          ]) {
+            const up = lerp3v([side * 0.34, 0.22, 0.91], [side * 0.16, 0.02, 0.98], k);
+            const fo = lerp3v([side * 0.2, 0.58, 0.79], [-side * 0.28, 0.38, 0.88], k);
+            aimBone(arm, fore, localDir(h, up[0], up[1], up[2]), w);
+            aimBone(fore, palm, localDir(h, fo[0], fo[1], fo[2]), w);
+          }
         }
       }
     }
@@ -1024,11 +1286,11 @@ export async function openView3DPro(opts = {}) {
       if (actions.idle) actions.idle.setEffectiveWeight(idleW);
       if (actions.walk) {
         actions.walk.setEffectiveWeight(walkW);
-        actions.walk.timeScale = clamp((0.97 * sp) / 1.6, 0.3, 2.2);
+        actions.walk.timeScale = clamp((1.04 * sp) / 1.55, 0.3, 2.2);
       }
       if (actions.run) {
         actions.run.setEffectiveWeight(runW);
-        actions.run.timeScale = clamp((0.7 * sp) / 4.6, 0.4, 2.4);
+        actions.run.timeScale = clamp((0.88 * sp) / 4.7, 0.4, 2.4);
       }
       if (actions.idle) actions.idle.timeScale = 1;
       mx.setTime(time);
@@ -1079,7 +1341,7 @@ export async function openView3DPro(opts = {}) {
       const tgt = followTarget({ focus: sceneState.follow.focus, ty: sceneState.follow.ty, fz: sceneState.follow.fz }, snap);
       sceneState.target.x += (tgt.x - sceneState.target.x) * 0.07;
       sceneState.target.z += (tgt.z - sceneState.target.z) * 0.07;
-      sceneState.target.y += (tgt.y - sceneState.target.y) * 0.1;
+      sceneState.target.y += (tgt.y - sceneState.target.y) * (sceneState.follow.focus === 'ball' ? 0.16 : 0.1);
       applyCamera({ yaw: sceneState.yaw, pitch: sceneState.pitch, dist: sceneState.dist }, sceneState.target);
       camera.fov = 38;
       camera.aspect = W / H;
@@ -1551,9 +1813,11 @@ export async function openView3DPro(opts = {}) {
     /* noop */
   }
 
+  window.__v3pro = null;
   currentPro = {
     close,
     overlay,
+    debug: { sampler, players },
     seek: (v) => seek(v),
     pause: () => {
       playing = false;
@@ -1572,5 +1836,6 @@ export async function openView3DPro(opts = {}) {
     scene,
     renderer,
   };
+  window.__v3pro = currentPro;
   return currentPro;
 }

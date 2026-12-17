@@ -10,7 +10,7 @@
 // ============================================================================
 import * as simMod from './sim.js';
 import { computePlayDuration } from './renderer.js';
-import { throwerOf } from './model.js';
+import { throwerOf, passesOf } from './model.js';
 
 const DEG = Math.PI / 180;
 
@@ -335,13 +335,33 @@ export function createSampler(play, opts = {}) {
     return tr.ds[lo] + (tr.ds[hi] - tr.ds[lo]) * f;
   }
 
-  // --- balón: tramos en el aire y en mano ---------------------------------
+  // --- balón: trayectoria completa -----------------------------------------
+  // Fases reales de una jugada:
+  //   1. El center tiene el balón y lo saca (snap) al QB (o se lo queda si es
+  //      él quien va a lanzar).
+  //   2. Si el lanzador no es el QB, entrega el balón al lanzador (reversa,
+  //      fake run...). En las jugadas de carrera se lo entrega al portador.
+  //   3. Pase(s): el balón sale de la mano, vuela en arco y llega a las manos
+  //      del receptor (puede haber pases encadenados: C→Y→X).
+  //   4. Recepción: el receptor lo lleva en las manos mientras corre.
+  //   5. Si el pase se falla o hay sack, el balón cae y bota en el césped.
+  // Antes el balón sólo existía durante el vuelo simulado: aparecía dentro del
+  // QB antes del pase y se quedaba flotando al terminar. Ahora tiene dueño en
+  // todo momento.
+  const offP = players.filter((p) => p.team !== 'defense');
+  const byRole = (r) => offP.find((p) => p.role === r) || null;
+  const centerP = byRole('c');
+  const qbP = byRole('qb');
+  const legs = passesOf(play);
+  const category = String(play?.category || '');
+  const isRun = /carrera|run play/i.test(category);
+  const relFallback = clamp(Number(play?.ball?.releaseAt ?? 0.9), 0, Math.max(0, duration - 0.1));
+  const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+  // Vuelos detectados en los frames de la simulación (primer pase).
   const ballFrames = frames
     .map((f, i) => (f.ball ? { i, t: f.t, x: f.ball.x, z: f.ball.y, inAir: !!f.ball.inAir } : null))
     .filter(Boolean);
-
-  // Vuelos: tramos consecutivos con el balón en el aire (un pase puede tener
-  // varios: doble pase). Se guarda el arco (apex) proporcional a la distancia.
   const flights = [];
   {
     let cur = null;
@@ -365,10 +385,208 @@ export function createSampler(play, opts = {}) {
       f.dist = d;
     }
   }
-  const flightStart = flights.length ? { t: flights[0].t0, x: flights[0].x0, z: flights[0].z0 } : null;
-  const flightEnd = flights.length ? { t: flights[flights.length - 1].t1, x: flights[flights.length - 1].x1, z: flights[flights.length - 1].z1 } : null;
-  const qb = throwerOf(play);
-  const targetId = outcome?.targetId || play?.ball?.targetId || null;
+
+  const headingOf = (id, t) => {
+    const a = posAt(id, Math.max(0, t - 0.06));
+    const b = posAt(id, Math.min(duration, t + 0.06));
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    return Math.hypot(dx, dz) > 0.06 ? Math.atan2(dx, dz) : null;
+  };
+
+  /** Balón sujeto por un jugador: delante del pecho, ligeramente a su derecha. */
+  function heldBall(id, t) {
+    const p = posAt(id, t);
+    const h = headingOf(id, t);
+    const hh = h === null ? 0 : h;
+    const fwd = 0.27;
+    const side = 0.1;
+    const bob = 0.022 * Math.sin(t * 10 + String(id || '').length);
+    return {
+      x: p.x + Math.sin(hh) * fwd + Math.cos(hh) * side,
+      z: p.z + Math.cos(hh) * fwd - Math.sin(hh) * side,
+      y: 1.04 + bob,
+    };
+  }
+
+  // Tramos: snap, handoff (entrega), pitch (lateral corto), pass y drop.
+  const segs = [];
+  const handoffs = [];
+  let finalGround = null;
+
+  function findClosest(fromId, toId, tMin, tMax) {
+    let bestT = tMax;
+    let bestD = Infinity;
+    for (let tt = tMin; tt <= tMax + 1e-9; tt += 0.04) {
+      const d = dist2(posAt(fromId, tt), posAt(toId, tt));
+      if (d < bestD) {
+        bestD = d;
+        bestT = tt;
+      }
+    }
+    return { t: bestT, d: bestD };
+  }
+
+  /** Entrega (o lateral) de fromId a toId: el balón va de mano a mano.
+   *  Si están lejos (> 4 yd) se convierte en un lateral/pase corto en arco. */
+  function addHandoff(fromId, toId, tMin, tMax, mustBefore, kind = 'handoff') {
+    if (!fromId || !toId || fromId === toId) return false;
+    if (tMax < tMin) tMax = tMin + 0.12;
+    const c = findClosest(fromId, toId, tMin, tMax);
+    const isPitch = kind === 'pitch' || c.d > 4;
+    const dur = isPitch ? clamp(c.d / 17 + 0.14, 0.3, 0.62) : clamp(0.24 + c.d * 0.025, 0.2, 0.42);
+    const lim = (mustBefore ?? tMax + 1) - 0.02;
+    let t0 = c.t - dur * 0.45;
+    let t1 = t0 + dur;
+    if (t1 > lim) {
+      t1 = lim;
+      t0 = t1 - dur;
+    }
+    if (t0 < tMin) {
+      t0 = tMin;
+      t1 = Math.min(lim, t0 + dur);
+    }
+    if (t1 <= t0 + 0.06) return false;
+    segs.push({ tipo: isPitch ? 'pitch' : 'handoff', t0, t1, from: fromId, to: toId, arc: isPitch ? 0.16 + Math.min(0.45, c.d * 0.022) : 0.08 });
+    handoffs.push({ t0, t1, fromId, toId, dist: Math.round(c.d * 10) / 10, kind: isPitch ? 'pitch' : 'handoff' });
+    return true;
+  }
+
+  let owner = centerP ? centerP.id : qbP?.id || legs[0]?.fromId || offP[0]?.id || null;
+  let tSnapEnd = 0;
+  {
+    const firstThrower = legs[0]?.fromId || null;
+    const snapTo = firstThrower && centerP && firstThrower === centerP.id ? centerP.id : qbP?.id || firstThrower || owner;
+    if (owner && snapTo && snapTo !== owner) {
+      const d0 = dist2(posAt(owner, 0.05), posAt(snapTo, 0.22));
+      const dur = clamp(d0 / 14 + 0.1, 0.22, 0.5);
+      segs.push({ tipo: 'snap', t0: 0.02, t1: 0.02 + dur, from: owner, to: snapTo });
+      tSnapEnd = 0.02 + dur;
+      owner = snapTo;
+    }
+  }
+
+  const sack = !!outcome && outcome.result === 'sack';
+  const incomplete = !!outcome && (outcome.result === 'incomplete' || outcome.result === 'covered');
+  const passSegs = [];
+  let carried = owner;
+
+  if (isRun && !sack) {
+    // ---------- carrera: entrega al portador y acarreo --------------------
+    let carrier = null;
+    const tid = play?.ball?.targetId;
+    if (tid && offP.some((p) => p.id === tid)) carrier = tid;
+    if (!carrier) {
+      const rb = byRole('rb');
+      if (rb) carrier = rb.id;
+    }
+    if (!carrier) {
+      const mo = offP.find((p) => Array.isArray(p.motion) && p.motion.length);
+      if (mo) carrier = mo.id;
+    }
+    if (!carrier) carrier = owner;
+    if (carrier && carrier !== owner) {
+      const tMin = tSnapEnd + 0.05;
+      const tMax = Math.max(tMin + 0.2, Math.min(1.45, duration - 0.7));
+      if (addHandoff(owner, carrier, tMin, tMax, tMax + 1, 'handoff')) owner = carrier;
+    }
+    carried = owner;
+  } else if (sack || !flights.length) {
+    // ---------- sin pase: sack o el QB se queda con el balón --------------
+    const from = owner || qbP?.id || null;
+    if (from) {
+      const tDrop = sack
+        ? clamp(Number(outcome?.atT ?? releaseAt), 0.25, Math.max(0.25, duration - 0.25))
+        : Math.max(tSnapEnd + 0.15, Math.min(relFallback, duration - 0.35));
+      const hp = heldBall(from, tDrop);
+      const p = posAt(from, tDrop);
+      segs.push({
+        tipo: 'drop',
+        t0: tDrop,
+        t1: tDrop + 0.2,
+        from,
+        to: null,
+        x0: hp.x,
+        z0: hp.z,
+        y0: hp.y,
+        x1: p.x + 0.28,
+        z1: p.z + 0.22,
+      });
+      finalGround = { x: p.x + 0.34, z: p.z + 0.28, tLand: tDrop + 0.2, vx: 0.5, vz: 0.4 };
+      owner = null;
+      carried = null;
+    }
+  } else {
+    // ---------- pase (con posible entrega previa y pases encadenados) ----
+    const firstThrower = legs[0]?.fromId || qbP?.id || owner;
+    const firstFlight = flights[0];
+    const tRel0 = firstFlight.t0;
+    if (firstThrower && firstThrower !== owner) {
+      const tMin = tSnapEnd + 0.05;
+      const tMax = Math.max(tMin + 0.16, tRel0 - 0.16);
+      if (addHandoff(owner, firstThrower, tMin, tMax, tRel0 - 0.03, 'handoff')) owner = firstThrower;
+    }
+    let prevArrival = tRel0;
+    let lastCaught = false;
+    let lastTarget = null;
+    const nLegs = Math.max(1, legs.length);
+    for (let i = 0; i < nLegs; i += 1) {
+      const leg = legs[i] || { fromId: firstThrower, toId: outcome?.targetId || play?.ball?.targetId || null, releaseAt: relFallback };
+      const throwerId = i === 0 ? firstThrower : leg.fromId || owner;
+      let target = leg.toId || (i === 0 ? outcome?.targetId || play?.ball?.targetId || null : null);
+      if (!target) target = outcome?.targetId || null;
+      const isLast = i === nLegs - 1;
+      if (i > 0 && owner && throwerId && owner !== throwerId) {
+        const tMin = prevArrival + 0.04;
+        const tMax = Math.max(tMin + 0.16, Math.min(duration - 0.45, Math.max(tMin + 0.16, Number(leg.releaseAt ?? 0.9) - 0.12)));
+        if (addHandoff(owner, throwerId, tMin, tMax, tMax + 1, 'handoff')) owner = throwerId;
+      }
+      let f;
+      if (i === 0) {
+        f = { t0: firstFlight.t0, t1: firstFlight.t1, x0: firstFlight.x0, z0: firstFlight.z0, x1: firstFlight.x1, z1: firstFlight.z1, apex: firstFlight.apex, dist: firstFlight.dist };
+      } else {
+        const tRel = Math.max(Number(leg.releaseAt ?? 0.9), prevArrival + 0.22);
+        const a = posAt(throwerId, tRel);
+        let eta = 0.4;
+        for (let k = 0; k < 4; k += 1) {
+          const b = posAt(target, tRel + eta);
+          eta = clamp(dist2(a, b) / 22, 0.14, 2.4);
+        }
+        const t1 = tRel + eta;
+        const b = posAt(target, t1);
+        const d = Math.hypot(b.x - a.x, b.z - a.z);
+        f = { t0: tRel, t1, x0: a.x, z0: a.z, x1: b.x, z1: b.z, apex: clamp(d * 0.13, 0.28, 1.55), dist: d };
+      }
+      if (!(f.t1 > f.t0)) f.t1 = f.t0 + 0.16;
+      const caught = !(isLast && (incomplete || outcome?.result === 'sack'));
+      segs.push({ tipo: 'pass', t0: f.t0, t1: f.t1, from: throwerId, to: caught ? target : null, x0: f.x0, z0: f.z0, x1: f.x1, z1: f.z1, apex: f.apex });
+      passSegs.push({ t0: f.t0, t1: f.t1, x0: f.x0, z0: f.z0, x1: f.x1, z1: f.z1, apex: f.apex, dist: f.dist, fromId: throwerId, toId: target });
+      prevArrival = f.t1;
+      lastTarget = target;
+      lastCaught = caught;
+      owner = caught ? target : null;
+    }
+    if (!lastCaught) {
+      const lastF = passSegs[passSegs.length - 1];
+      const tgt = lastTarget ? posAt(lastTarget, prevArrival) : { x: lastF.x1, z: lastF.z1 };
+      // el balón cae donde estaba el receptor y bota hacia delante
+      finalGround = { x: lastF.x1, z: lastF.z1, tLand: lastF.t1, vx: (tgt.x - lastF.x0) * 0.08, vz: (tgt.z - lastF.z0) * 0.08 };
+      owner = null;
+    }
+    carried = owner;
+  }
+
+  // Si la jugada tiene pases encadenados o el balón sigue vivo, alargar la
+  // duración para que se vea la recepción y el acarreo completos.
+  {
+    let lastT = 0;
+    for (const sg of segs) lastT = Math.max(lastT, sg.t1);
+    if (finalGround) lastT = Math.max(lastT, (finalGround.tLand || 0) + 1.0);
+    if (lastT > duration - 0.25) duration = lastT + 0.75;
+  }
+
+  // Vuelos (pases) para la línea de puntitos y el arco del balón.
+  const passFlights = passSegs.map((f) => ({ t0: f.t0, t1: f.t1, x0: f.x0, z0: f.z0, x1: f.x1, z1: f.z1, apex: f.apex, dist: f.dist, fromId: f.fromId, toId: f.toId }));
 
   function flightHeight(f, t) {
     if (!f || f.t1 <= f.t0) return 1.4;
@@ -376,47 +594,80 @@ export function createSampler(play, opts = {}) {
     return 1.55 + (1.25 - 1.55) * u + (f.apex || 0.8) * 4 * u * (1 - u);
   }
 
-  function ballInfo(t) {
-    if (!ballFrames.length) return null;
-    const first = ballFrames[0];
-    const last = ballFrames[ballFrames.length - 1];
-    const held = { visible: true, inAir: false, held: true };
-    if (t <= first.t) {
-      const qbPos = qb ? posAt(qb.id, t) : { x: first.x, z: first.z };
-      return { ...held, x: qbPos.x, z: qbPos.z, y: 1.12 };
+  /** Altura/posición del balón durante un pase (con salida desde la mano). */
+  function passBallAt(f, t) {
+    const u = clamp((t - f.t0) / Math.max(1e-6, f.t1 - f.t0), 0, 1);
+    const x = f.x0 + (f.x1 - f.x0) * u;
+    const z = f.z0 + (f.z1 - f.z0) * u;
+    let y = flightHeight(f, t);
+    if (u < 0.14) y = 1.12 + (y - 1.12) * (u / 0.14); // sale de la mano
+    return { x, z, y };
+  }
+
+  function groundBallAt(time) {
+    const g = finalGround;
+    if (!g) return null;
+    const tau = Math.max(0, time - (g.tLand || 0));
+    const bounce = Math.abs(Math.sin(tau * 9.2)) * Math.exp(-tau * 3.6) * 0.5;
+    const slide = Math.min(tau, 1) * 1.1;
+    return {
+      visible: true,
+      inAir: tau < 1.05 && bounce > 0.03,
+      held: false,
+      x: g.x + (g.vx || 0) * slide,
+      z: g.z + (g.vz || 0) * slide,
+      y: 0.115 + bounce,
+    };
+  }
+
+  function ballAt(t) {
+    const time = clamp(t, 0, duration);
+    if (!segs.length) {
+      if (!carried) return null;
+      const h = heldBall(carried, time);
+      return { visible: true, inAir: false, held: true, x: h.x, y: h.y, z: h.z };
     }
-    if (t >= last.t) {
-      const res = outcome?.result || '';
-      const onGround = res === 'incomplete' || res === 'sack' || res === 'covered';
-      const recPos = targetId ? posAt(targetId, t) : null;
-      return {
-        visible: true,
-        inAir: false,
-        held: !onGround,
-        x: recPos ? recPos.x : last.x,
-        z: recPos ? recPos.z : last.z,
-        y: onGround ? 0.12 : 1.18,
-      };
+    let own = segs[0].from;
+    for (let i = 0; i < segs.length; i += 1) {
+      const s = segs[i];
+      if (time < s.t0) break;
+      if (time <= s.t1) {
+        const u = clamp((time - s.t0) / Math.max(1e-6, s.t1 - s.t0), 0, 1);
+        if (s.tipo === 'pass') {
+          const b = passBallAt(s, time);
+          return { visible: true, inAir: true, held: false, x: b.x, y: b.y, z: b.z };
+        }
+        if (s.tipo === 'drop') {
+          return {
+            visible: true,
+            inAir: true,
+            held: false,
+            x: s.x0 + (s.x1 - s.x0) * u,
+            z: s.z0 + (s.z1 - s.z0) * u,
+            y: s.y0 + (0.11 - s.y0) * (u * u),
+          };
+        }
+        // snap / handoff / pitch
+        const a = heldBall(s.from, s.t0);
+        const b2 = heldBall(s.to, s.t1);
+        const arc = s.arc !== undefined ? s.arc : s.tipo === 'snap' ? 0.2 : 0.08;
+        return {
+          visible: true,
+          inAir: s.tipo === 'pitch',
+          held: s.tipo !== 'pitch',
+          x: a.x + (b2.x - a.x) * u,
+          z: a.z + (b2.z - a.z) * u,
+          y: a.y + (b2.y - a.y) * u + arc * 4 * u * (1 - u),
+        };
+      }
+      own = s.to;
+      if (own === null) return groundBallAt(time);
     }
-    // dentro del tramo con balón: interpolar x/z entre frames con balón
-    let lo = 0;
-    let hi = ballFrames.length - 1;
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
-      if (ballFrames[mid].t <= t) lo = mid;
-      else hi = mid;
+    if (own) {
+      const h = heldBall(own, time);
+      return { visible: true, inAir: false, held: true, x: h.x, y: h.y, z: h.z };
     }
-    const a = ballFrames[lo];
-    const b = ballFrames[hi];
-    const f = clamp((t - a.t) / Math.max(1e-6, b.t - a.t), 0, 1);
-    const x = a.x + (b.x - a.x) * f;
-    const z = a.z + (b.z - a.z) * f;
-    const vuelo = flights.find((fl) => t >= fl.t0 - 1e-6 && t <= fl.t1 + 1e-6 && fl.t1 > fl.t0);
-    if (vuelo) {
-      return { visible: true, inAir: true, held: false, x, z, y: flightHeight(vuelo, t) };
-    }
-    const y = t < (flightStart?.t ?? Infinity) ? 1.12 : 1.15;
-    return { visible: true, inAir: false, held: true, x, z, y };
+    return groundBallAt(time);
   }
 
   /** Estado completo de la jugada en el instante t. */
@@ -450,13 +701,17 @@ export function createSampler(play, opts = {}) {
         dist: distAt(p.id, time),
       };
     }
-    out.ball = ballInfo(time);
+    out.ball = ballAt(time);
     return out;
   }
 
-  // Instantes clave para las poses (lanzar / recibir).
-  const releaseAt = flightStart ? flightStart.t : Number(play?.ball?.releaseAt ?? 0.9);
-  const catchAt = flightEnd && flightEnd.t > releaseAt ? flightEnd.t : null;
+  // Instantes clave para las poses (lanzar / recibir) y cámara.
+  const releaseAt = passSegs.length ? passSegs[0].t0 : null;
+  const catchAt = passSegs.length ? passSegs[passSegs.length - 1].t1 : null;
+  const throwerId = passSegs.length ? passSegs[0].fromId : null;
+  const targetId = passSegs.length ? passSegs[passSegs.length - 1].toId : null;
+  const qbId = qbP?.id || null;
+  const carrierId = isRun ? carried : null;
 
   return {
     duration,
@@ -464,12 +719,22 @@ export function createSampler(play, opts = {}) {
     players,
     outcome,
     tracks,
-    flights,
+    flights: passFlights,
+    handoffs,
     sample,
     posAt,
-    ballInfo,
+    ballInfo: ballAt,
     flightHeight,
-    meta: { releaseAt, catchAt, throwerId: qb?.id || null, targetId },
+    meta: {
+      releaseAt,
+      catchAt,
+      throwerId,
+      targetId,
+      qbId,
+      carrierId,
+      isRun,
+      handoffs: handoffs.length,
+    },
   };
 }
 

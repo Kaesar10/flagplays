@@ -1,4 +1,4 @@
-// Vista 3D Pro (WebGL): vendor, modelo Xbot, módulo e integración con respaldo.
+// Vista 3D Pro (WebGL): vendor, personajes Quaternius, módulo e integración.
 import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -24,19 +24,30 @@ ok(gltfLoader.includes('GLTFLoader') && gltfLoader.includes("from './three.modul
 ok(text('vendor/SkeletonUtils.js').includes("from './three.module.min.js'"), 'SkeletonUtils importa el Three local');
 ok(!gltfLoader.includes("from 'three'"), 'GLTFLoader no depende de un import map externo');
 
-// --- modelo Xbot (glTF binario)
-const glb = read('vendor/models/Xbot.glb');
-ok(glb.subarray(0, 4).toString('ascii') === 'glTF', 'Xbot.glb es un glTF binario válido');
-ok(glb.readUInt32LE(4) === 2, 'Xbot.glb es glTF 2.0');
-ok(glb.readUInt32LE(8) === glb.length, 'Xbot.glb: longitud declarada = tamaño real');
-const jsonLen = glb.readUInt32LE(12);
-const doc = JSON.parse(glb.subarray(20, 20 + jsonLen).toString('utf8'));
-const anims = (doc.animations || []).map((a) => a.name);
-ok(anims.includes('idle') && anims.includes('run') && anims.includes('walk'), 'Xbot trae animaciones idle, run y walk');
-ok((doc.skins || [])[0].joints.length >= 60, 'esqueleto Mixamo completo (64+ huesos)');
-const verts = (doc.meshes || []).flatMap((m) => m.primitives).reduce((s, p) => s + doc.accessors[p.attributes.POSITION].count, 0);
-ok(verts > 20000, `malla densa (${verts} vértices)`);
-ok((doc.meshes || []).flatMap((m) => m.primitives).every((p) => p.attributes.JOINTS_0 !== undefined && p.attributes.WEIGHTS_0 !== undefined), 'la malla está skinneada (JOINTS_0/WEIGHTS_0)');
+// --- personajes Quaternius (Animated Men/Women Smooth, CC0)
+function glbInfo(rel) {
+  const glb = read(rel);
+  const info = { magic: glb.subarray(0, 4).toString('ascii'), version: glb.readUInt32LE(4), lenOk: glb.readUInt32LE(8) === glb.length, size: glb.length };
+  const jl = glb.readUInt32LE(12);
+  const doc = JSON.parse(glb.subarray(20, 20 + jl).toString('utf8'));
+  info.anims = (doc.animations || []).map((a) => a.name);
+  info.joints = (doc.skins || [])[0]?.joints.length || 0;
+  info.mats = [...new Set((doc.materials || []).map((m) => m.name))];
+  info.verts = (doc.meshes || []).flatMap((m) => m.primitives).reduce((s, p) => s + doc.accessors[p.attributes.POSITION].count, 0);
+  info.skinned = (doc.meshes || []).flatMap((m) => m.primitives).every((p) => p.attributes.JOINTS_0 !== undefined && p.attributes.WEIGHTS_0 !== undefined);
+  return info;
+}
+const castFiles = ['vendor/models/ql-male-casual.glb', 'vendor/models/ql-female-tanktop.glb', 'vendor/models/ql-female-casual.glb'];
+for (const f of castFiles) {
+  const g = glbInfo(f);
+  const nm = f.split('/').pop();
+  ok(g.magic === 'glTF' && g.version === 2 && g.lenOk, `${nm}: glTF 2.0 binario válido`);
+  ok(g.joints >= 30, `${nm}: esqueleto de ${g.joints} huesos`);
+  ok(g.anims.some((a) => /_Idle$/.test(a)) && g.anims.some((a) => /_Run$/.test(a)) && g.anims.some((a) => /_Walk$/.test(a)), `${nm}: animaciones Idle, Run y Walk`);
+  ok(g.skinned && g.verts > 10000, `${nm}: malla con skinning (${g.verts} vértices)`);
+  ok(g.mats.includes('Skin') && g.mats.includes('Shirt') && g.mats.includes('Pants'), `${nm}: materiales por prenda (Skin, Shirt, Pants…)`);
+}
+ok(!text('vendor/LICENCIAS.md').includes('Xbot'), 'las licencias ya no mencionan el muñeco antiguo');
 
 // --- módulo del visor
 const mod = await import('../src/view3d-pro.js');
@@ -44,9 +55,13 @@ ok(typeof mod.openView3DPro === 'function' && typeof mod.isView3DProOpen === 'fu
 ok(typeof mod.webglSupported === 'function' && mod.webglSupported() === false, 'sin DOM, webglSupported() devuelve false (no rompe en Node)');
 const src = text('src/view3d-pro.js');
 ok(src.includes('new THREE.WebGLRenderer') && src.includes('shadowMap.enabled = true'), 'render WebGL con sombras');
-ok(src.includes('skeletonClone(gltf.scene)') && src.includes('AnimationMixer'), 'clona esqueleto y mezcla animaciones');
-ok(src.includes('colorizeGeometry') && src.includes("'jersey'") && src.includes("'shorts'"), 'recolorea la malla con la equipación');
+ok(src.includes('function loadCast') && src.includes('skeletonClone(v.gltf.scene)') && src.includes('AnimationMixer'), 'carga los 3 personajes, clona esqueleto y mezcla animaciones');
+ok(src.includes('partDeMaterial') && src.includes("n.includes('shirt')") && src.includes("n.includes('pant')"), 'recolorea por prenda con la equipación');
+ok(src.includes('function aimBone') && src.includes('getWorldQuaternion'), 'poses de brazos por aiming en espacio mundo');
 ok(src.includes('MediaRecorder') && src.includes('captureStream(30)'), 'grabación WebM del canvas WebGL');
+ok(src.includes('crowdTexture') && src.includes('Quad') === false && src.includes('function quad('), 'estadio con tribunas y público');
+ok(src.includes("label: 'Balón'") && src.includes("case") === false, 'cámara que sigue al balón');
+ok(src.includes('SPEEDS = [0.25, 0.5, 1, 1.5, 2]'), 'incluye cámara lenta (0,25×)');
 
 // --- integración y respaldo
 const main = text('src/main.js');
@@ -56,6 +71,6 @@ ok(text('styles/view3d.css').includes('.v3-loading') && text('styles/view3d.css'
 const bw = text('tools/build-win.ps1');
 const ba = text('tools/build-apk.ps1');
 ok(bw.includes('"vendor"') && ba.includes('"vendor"'), 'los builds de Windows y Android copian vendor/');
-ok(text('vendor/LICENCIAS.md').includes('Three.js') && text('vendor/LICENCIAS.md').includes('Xbot'), 'licencias de terceros documentadas');
+ok(text('vendor/LICENCIAS.md').includes('Three.js') && text('vendor/LICENCIAS.md').includes('Quaternius'), 'licencias de terceros documentadas');
 
 console.log(`\nVista 3D Pro: ${n} comprobaciones en verde.`);

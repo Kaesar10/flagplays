@@ -34,18 +34,21 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## Muñeco Xbot (`vendor/models/Xbot.glb`)
+## Personajes 3D: Quaternius — «Animated Men» y «Animated Women» (versión Smooth)
 
-- Origen: ejemplo oficial de three.js `examples/models/gltf/Xbot.glb`
-  (https://github.com/mrdoob/three.js/tree/r170/examples/models/gltf).
-- Personaje: **X Bot** de **Adobe Mixamo** (https://www.mixamo.com), con su
-  esqueleto Mixamo de 67 huesos y sus animaciones `idle`, `run`, `walk`, `agree`, etc.
-- Uso: Mixamo permite usar sus personajes y animaciones de forma gratuita en
-  proyectos propios (incluido uso comercial). El personaje no se revende por
-  separado; aquí se usa únicamente como maniquí 3D dentro de FlagPlays.
-- En FlagPlays la malla se **recolorea por vértice** (colors por equipación) y se
-  anima en tiempo real; el archivo original no se modifica.
+- Archivos: `vendor/models/ql-male-casual.glb`, `vendor/models/ql-female-tanktop.glb`,
+  `vendor/models/ql-female-casual.glb`.
+- Autor: **Quaternius** (https://quaternius.com) — packs «Animated Men» y
+  «Animated Women» (variantes Smooth), también disponibles en el espejo
+  https://huggingface.co/datasets/codepawl/quaternius-glb.
+- Licencia: **CC0 1.0 Universal** (dedicación al dominio público).
+  No se exige atribución; se acredita igualmente al autor.
+- Cada GLB incluye malla con skinning (≈ 15.700 vértices, 31 huesos) y 12
+  animaciones; FlagPlays usa `*_Idle`, `*_Walk` y `*_Run`.
+- En FlagPlays la ropa se **recolorea por prenda** (camiseta, pantalón, piel,
+  pelo, calcetines, zapatillas) con la equipación de cada jugador; el modelo
+  original no se modifica.
 
-> Si en el futuro se sustituye este muñeco por otro modelo, basta con cambiar
-> `vendor/models/Xbot.glb` manteniendo los nombres de los huesos Mixamo y las
-> animaciones `idle` / `run` / `walk`, o adaptar `src/view3d-pro.js`.
+> Los archivos son intercambiables: cualquier personaje con materiales
+> `Skin` / `Shirt` / `Pants` / `Socks` / `Shoes` / `Hair` y animaciones
+> `*_Idle` / `*_Walk` / `*_Run` funciona en `src/view3d-pro.js`.

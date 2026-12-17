@@ -251,6 +251,55 @@ const fin = st.flights[st.flights.length - 1];
 const finBall = st.sample(fin.t1 + 0.05).ball;
 ok(finBall && Math.abs(finBall.x - fin.x1) < 2, 'el balón acaba donde termina el vuelo');
 
+// ---------- balón realista: saque, entrega, acarreo y balón muerto ----------
+{
+  // (a) antes del pase hay balón en manos del center (snap), no flotando
+  const b0 = sampler.sample(0.05).ball;
+  const centroP = play.players.find((p) => p.role === 'c');
+  const pC = centroP ? sampler.posAt(centroP.id, 0.05) : null;
+  ok(b0 && b0.held === true && b0.visible === true, 'al inicio el balón está en manos de alguien (saque del center)');
+  if (pC) ok(Math.hypot(b0.x - pC.x, b0.z - pC.z) < 1.6, 'el balón empieza junto al center');
+  const bCerca = sampler.sample(Math.max(0.05, sampler.meta.releaseAt - 0.25)).ball;
+  const qbP2 = play.players.find((p) => p.role === 'qb');
+  const qPos = qbP2 ? sampler.posAt(qbP2.id, Math.max(0.05, sampler.meta.releaseAt - 0.25)) : null;
+  ok(bCerca && bCerca.held === true && qPos && Math.hypot(bCerca.x - qPos.x, bCerca.z - qPos.z) < 1.2, 'justo antes de lanzar el balón está en manos del QB');
+  // en la jugada de truco hay entrega/lateral del QB a Z antes de que Z lance
+  ok(st.handoffs.length >= 1, 'la jugada de truco incluye entrega/lateral QB→Z');
+  const h0 = st.handoffs[0];
+  ok(h0 && h0.t1 <= st.meta.releaseAt + 0.01, 'la entrega acaba antes de que Z lance');
+  // (b) tras la recepción el balón va con el receptor, en las manos y bajo
+  const bDesp = st.sample(st.duration - 0.05).ball;
+  const recPos = st.posAt(tqb.id, st.duration - 0.05);
+  ok(bDesp && bDesp.held === true && bDesp.y < 1.3 && Math.hypot(bDesp.x - recPos.x, bDesp.z - recPos.z) < 0.8, 'tras recibir, el balón viaja en las manos del receptor');
+  ok(!bDesp.inAir, 'al final el balón no se queda en el aire');
+}
+{
+  // (c) jugada de carrera: sin pase, entrega al corredor y acarreo
+  const carrera = createPlay({ name: 'Carrera', category: 'Carrera', players: jugadoresFormacionBase('offense') });
+  const zr = carrera.players.find((p) => p.label === 'Z');
+  if (zr) {
+    zr.role = 'rb';
+    zr.path = [{ x: 6, y: 3 }, { x: 6, y: 14 }];
+  }
+  const scr = createSampler(carrera, { qbReads: false });
+  ok(scr.flights.length === 0, 'una jugada de carrera no lanza el balón por el aire');
+  ok(scr.handoffs.length >= 1, 'la carrera tiene entrega al corredor');
+  const tMed = Math.min(scr.duration - 0.2, 1.8);
+  const bM = scr.sample(tMed).ball;
+  let best = null;
+  let bd = 1e9;
+  for (const pp of carrera.players) {
+    const pos = scr.posAt(pp.id, tMed);
+    const d = Math.hypot(pos.x - bM.x, pos.z - bM.z);
+    if (d < bd) { bd = d; best = pp; }
+  }
+  ok(bM && bM.held === true && bd < 0.9, 'en la carrera el balón va en las manos del portador');
+  ok(bM && bM.y < 1.35, 'el balón del portador va a la altura de las manos, no en el aire');
+  const bFin = scr.sample(scr.duration).ball;
+  ok(bFin && bFin.visible && bFin.held === true, 'el balón sigue con el portador al final (no se queda colgado)');
+  ok(scr.meta.isRun === true && scr.meta.throwerId === null, 'la carrera se marca como carrera (sin pose de pase)');
+}
+
 
 
 // ---------- muñecos detallados (nivel 3) ---------------------------------------
