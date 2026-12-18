@@ -557,6 +557,8 @@ export async function openView3DPro(opts = {}) {
 
   const sampler = createSampler(play, { qbReads: opts.qbReads === true, level: opts.level || 'rec' });
   const duration = sampler.duration;
+  const PRE_SNAP = 0.8; // pausa previa al snap (postura de espera, clip Standing)
+  const totalDur = PRE_SNAP + duration;
   const appearance = normalizeAppearance(opts.appearance || getActiveAppearance() || {});
   const theme = resolveTheme(appearance, 'editor');
   const fld = fieldExtents(play);
@@ -754,6 +756,92 @@ export async function openView3DPro(opts = {}) {
     overlay.remove();
     return null;
   }
+
+  // ---------------------------------------------------------------------------
+  // Postproceso: SUPERSAMPLING (se pinta a más resolución de la que se muestra)
+  // + MOTION BLUR temporal (media exponencial móvil entre fotogramas:
+  //   acc = mix(acc_prev, escena_actual, a), con a dependiente de dt) y pase
+  // final con tone mapping ACES + sRGB. La escena se pinta en un render target
+  // HalfFloat lineal; el pase final hace la conversión a pantalla.
+  // ---------------------------------------------------------------------------
+  let usePost = false;
+  let rtScene = null;
+  let rtAccA = null;
+  let rtAccB = null;
+  let blendMat = null;
+  let finalMat = null;
+  let blendQuad = null;
+  let finalQuad = null;
+  let blendScene = null;
+  let finalScene = null;
+  let postCam = null;
+  let ssFactor = 1.5; // factor de supersampling (1 = nativo, 2 = 2x por eje)
+  let lastBlurT = -1;
+  let lastBlurPre = false;
+  let perfAcc = 0;
+  let perfN = 0;
+  let perfSkip = 45;
+  let perfLock = 0;
+
+  function initPost() {
+    try {
+      const mkRT = () =>
+        new THREE.WebGLRenderTarget(4, 4, {
+          type: THREE.HalfFloatType,
+          minFilter: THREE.LinearFilter,
+          magFilter: THREE.LinearFilter,
+          depthBuffer: true,
+          stencilBuffer: false,
+        });
+      rtScene = mkRT();
+      rtAccA = mkRT();
+      rtAccB = mkRT();
+      postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const geo = new THREE.PlaneGeometry(2, 2);
+      const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+      blendMat = new THREE.ShaderMaterial({
+        uniforms: { tPrev: { value: null }, tCur: { value: null }, uA: { value: 1 } },
+        depthTest: false,
+        depthWrite: false,
+        vertexShader: VERT,
+        fragmentShader:
+          'uniform sampler2D tPrev; uniform sampler2D tCur; uniform float uA; varying vec2 vUv;' +
+          'void main(){ vec3 p = texture2D(tPrev, vUv).rgb; vec3 c = texture2D(tCur, vUv).rgb; gl_FragColor = vec4(mix(p, c, uA), 1.0); }',
+      });
+      finalMat = new THREE.ShaderMaterial({
+        uniforms: { tMap: { value: null }, uExposure: { value: 1.08 } },
+        depthTest: false,
+        depthWrite: false,
+        vertexShader: VERT,
+        fragmentShader:
+          'uniform sampler2D tMap; uniform float uExposure; varying vec2 vUv;' +
+          'vec3 RRTAndODTFit(vec3 v){ vec3 a = v*(v+0.0245786)-0.000090537; vec3 b = v*(0.983729*v+0.4329510)+0.238081; return a/b; }' +
+          'vec3 aces(vec3 c){' +
+          '  const mat3 inM = mat3(vec3(0.59719,0.07600,0.02840), vec3(0.35458,0.90834,0.13383), vec3(0.04823,0.01566,0.83777));' +
+          '  const mat3 outM = mat3(vec3(1.60475,-0.10208,-0.00327), vec3(-0.53108,1.10813,-0.07276), vec3(-0.07367,-0.00605,1.07602));' +
+          '  c *= uExposure / 0.6; c = inM * c; c = RRTAndODTFit(c); c = outM * c; return clamp(c, 0.0, 1.0);' +
+          '}' +
+          'vec3 toSRGB(vec3 c){ return mix(pow(c, vec3(1.0/2.4))*1.055 - 0.055, c*12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }' +
+          'void main(){ vec3 col = texture2D(tMap, vUv).rgb; col = aces(col); col = toSRGB(col); gl_FragColor = vec4(col, 1.0); }',
+      });
+      blendQuad = new THREE.Mesh(geo, blendMat);
+      blendQuad.frustumCulled = false;
+      finalQuad = new THREE.Mesh(geo, finalMat);
+      finalQuad.frustumCulled = false;
+      blendScene = new THREE.Scene();
+      blendScene.add(blendQuad);
+      finalScene = new THREE.Scene();
+      finalScene.add(finalQuad);
+      // el tone mapping y el espacio de color los hace el pase final
+      renderer.toneMapping = THREE.NoToneMapping;
+      usePost = true;
+    } catch {
+      usePost = false;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+    }
+  }
+  initPost();
 
   let cast = null;
   try {
@@ -1071,8 +1159,10 @@ export async function openView3DPro(opts = {}) {
     const cIdle = findClip(/(^|_)Idle$/i);
     const cWalk = findClip(/(^|_)Walk$/i);
     const cRun = findClip(/(^|_)Run$/i);
+    const cStand = findClip(/(^|_)Standing$/i);
+    const cJump = findClip(/(^|_)RunningJump$/i);
     const actions = {};
-    for (const [k, clip] of Object.entries({ idle: cIdle, walk: cWalk, run: cRun })) {
+    for (const [k, clip] of Object.entries({ idle: cIdle, walk: cWalk, run: cRun, stand: cStand, jump: cJump })) {
       if (!clip) continue;
       const a = mix.clipAction(clip);
       a.play();
@@ -1348,8 +1438,13 @@ export async function openView3DPro(opts = {}) {
     }
   }
 
-  function updateWorld(time, dt) {
+  function updateWorld(time, dt, preSnap = false, rawT = time) {
     const snap = sampler.sample(time);
+    const meta = sampler.meta;
+    const fls = sampler.flights || [];
+    const lastFl = fls[fls.length - 1];
+    // pases profundos: el receptor salta a por el balón (clip RunningJump)
+    const deepCatch = !!(lastFl && lastFl.apex >= 1.25 && lastFl.dist >= 8);
     // jugadores
     for (const pl of players) {
       const s = snap.players[pl.player.id];
@@ -1376,9 +1471,33 @@ export async function openView3DPro(opts = {}) {
       const runW = clamp((sp - 2.2) / 2.6, 0, 1);
       const walkW = Math.max(0, 1 - idleW - runW);
       const { actions, mixer: mx } = pl;
-      if (actions.idle) actions.idle.setEffectiveWeight(idleW);
-      if (actions.walk) actions.walk.setEffectiveWeight(walkW);
-      if (actions.run) actions.run.setEffectiveWeight(runW);
+      // --- clip de espera (pre-snap): postura Standing; se funde con la carrera
+      // en los primeros 0,24 s tras el snap ---
+      const standW = preSnap ? 1 : clamp(1 - time / 0.24, 0, 1);
+      if (actions.stand) {
+        actions.stand.setEffectiveWeight(standW);
+        actions.stand.time = rawT % actions.stand.getClip().duration;
+      }
+      // --- salto en pases profundos: clip RunningJump centrado en la recepción ---
+      let jumpW = 0;
+      let jumpTime = 0;
+      if (actions.jump && deepCatch && meta.targetId === pl.player.id && meta.catchAt != null && !preSnap) {
+        const dtc = time - meta.catchAt;
+        const jd = actions.jump.getClip().duration;
+        if (dtc > -0.42 && dtc < 0.46) {
+          jumpW = clamp(Math.min((dtc + 0.42) / 0.16, (0.46 - dtc) / 0.16), 0, 1);
+          const span = Math.min(0.88, jd - 0.02);
+          jumpTime = clamp(((dtc + 0.42) / 0.88) * span, 0, span);
+        }
+      }
+      if (actions.jump) {
+        actions.jump.setEffectiveWeight(jumpW);
+        actions.jump.time = jumpTime;
+      }
+      const wBase = (1 - standW) * (1 - jumpW);
+      if (actions.idle) actions.idle.setEffectiveWeight(idleW * wBase);
+      if (actions.walk) actions.walk.setEffectiveWeight(walkW * wBase);
+      if (actions.run) actions.run.setEffectiveWeight(runW * wBase);
       // Fase de animación continua: se integra la velocidad de cada clip en vez
       // de calcular t*timeScale (que hacía saltar la zancada al cambiar de
       // velocidad). El ciclo de piernas ya nunca da tirones.
@@ -1473,10 +1592,23 @@ export async function openView3DPro(opts = {}) {
 
   function renderFrame(time, dt = 0.016) {
     if (!renderer) return;
-    const te = easeTime(time);
-    updateWorld(te, dt);
+    const preSnap = time < PRE_SNAP;
+    const pt = clamp(time - PRE_SNAP, 0, duration);
+    const te = preSnap ? 0 : easeTime(pt);
+    updateWorld(te, dt, preSnap, time);
     time = te;
-    const db = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const dts = Math.max(0.001, Math.min(0.05, dt || 0.016));
+    // El postproceso (motion blur + ACES + supersampling por RT) se usa en la
+    // vista simple. En «4 vistas» se pinta directo al lienzo con tone mapping
+    // ACES (el render target resetea el viewport por cuadrantes tras el pase
+    // de sombras). El supersampling sigue activo vía pixelRatio.
+    const postNow = usePost && !sceneState.multi;
+    if (postNow) renderer.setRenderTarget(rtScene);
+    else {
+      renderer.setRenderTarget(null);
+      if (usePost) renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    }
+
     if (!sceneState.multi) {
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, W, H);
@@ -1493,7 +1625,6 @@ export async function openView3DPro(opts = {}) {
         sceneState.autoKey = null;
       }
       // cámara con suavizado independiente del framerate
-      const dts = Math.max(0.001, Math.min(0.05, dt || 0.016));
       const kMul = sceneState.presetId === 'auto' ? 1.9 : 1;
       const goal = sceneState.goal;
       const kRot = 1 - Math.exp(-dts * 9 * kMul);
@@ -1513,34 +1644,63 @@ export async function openView3DPro(opts = {}) {
       camera.aspect = W / H;
       camera.updateProjectionMatrix();
       renderer.render(scene, camera);
+    } else {
+      // 4 vistas
+      const hw = W / 2;
+      const hh = H / 2;
+      const celdas = [
+        [0, hh, hw, hh], // TL
+        [hw, hh, hw, hh], // TR
+        [0, 0, hw, hh], // BL
+        [hw, 0, hw, hh], // BR
+      ];
+      const snap = sampler.sample(time);
+      renderer.setScissorTest(true);
+      for (let i = 0; i < MULTI_CAMS.length; i += 1) {
+        const c = CAMERAS.find((x) => x.id === MULTI_CAMS[i]) || CAMERAS[0];
+        const tgt = followTarget({ focus: c.focus, ty: c.ty, fz: c.fz }, snap);
+        applyCamera({ yaw: c.yaw, pitch: c.pitch, dist: c.dist }, tgt);
+        camera.fov = 42;
+        camera.aspect = hw / hh;
+        camera.updateProjectionMatrix();
+        const [vx, vy, vw, vh] = celdas[i];
+        renderer.setViewport(vx, vy, vw, vh);
+        renderer.setScissor(vx, vy, vw, vh);
+        renderer.render(scene, camera);
+      }
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, W, H);
+    }
+
+    if (!postNow) {
+      if (usePost) renderer.toneMapping = THREE.NoToneMapping;
       return;
     }
-    // 4 vistas
-    const hw = W / 2;
-    const hh = H / 2;
-    const celdas = [
-      [0, hh, hw, hh], // TL
-      [hw, hh, hw, hh], // TR
-      [0, 0, hw, hh], // BL
-      [hw, 0, hw, hh], // BR
-    ];
-    const snap = sampler.sample(time);
-    renderer.setScissorTest(true);
-    for (let i = 0; i < MULTI_CAMS.length; i += 1) {
-      const c = CAMERAS.find((x) => x.id === MULTI_CAMS[i]) || CAMERAS[0];
-      const tgt = followTarget({ focus: c.focus, ty: c.ty, fz: c.fz }, snap);
-      applyCamera({ yaw: c.yaw, pitch: c.pitch, dist: c.dist }, tgt);
-      camera.fov = 42;
-      camera.aspect = hw / hh;
-      camera.updateProjectionMatrix();
-      const [vx, vy, vw, vh] = celdas[i];
-      renderer.setViewport(vx, vy, vw, vh);
-      renderer.setScissor(vx, vy, vw, vh);
-      renderer.render(scene, camera);
+
+    // ------- motion blur temporal (EMA) + pase final ACES / sRGB ----------
+    // acc = mix(acc_prev, escena_actual, a). Al saltar (scrub, bucle, cambio
+    // de plano brusco) se reinicia para no dejar estelas fantasma.
+    const jump = lastBlurT < 0 || Math.abs(time - lastBlurT) > 0.12 || preSnap !== lastBlurPre;
+    lastBlurT = time;
+    lastBlurPre = preSnap;
+    if (jump) {
+      blendMat.uniforms.tPrev.value = rtScene.texture;
+      blendMat.uniforms.tCur.value = rtScene.texture;
+      blendMat.uniforms.uA.value = 1;
+    } else {
+      blendMat.uniforms.tPrev.value = rtAccA.texture;
+      blendMat.uniforms.tCur.value = rtScene.texture;
+      blendMat.uniforms.uA.value = 1 - Math.exp(-dts * 78);
     }
-    renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, W, H);
-    void db;
+    renderer.setRenderTarget(rtAccB);
+    renderer.render(blendScene, postCam);
+    finalMat.uniforms.tMap.value = rtAccB.texture;
+    finalMat.uniforms.uExposure.value = 1.08;
+    renderer.setRenderTarget(null);
+    renderer.render(finalScene, postCam);
+    const tmp = rtAccA;
+    rtAccA = rtAccB;
+    rtAccB = tmp;
   }
 
   // ------------------------------------------------------------- grabación
@@ -1659,8 +1819,9 @@ export async function openView3DPro(opts = {}) {
     try {
       // lienzo 2D de grabación: copia el WebGL + sello REC
       recCanvas = document.createElement('canvas');
-      recCanvas.width = Math.round(W * dpr);
-      recCanvas.height = Math.round(H * dpr);
+      const rw = Math.min(2560, Math.round(W * dpr));
+      recCanvas.width = rw;
+      recCanvas.height = Math.round((rw * H) / Math.max(1, W));
       recCtx = recCanvas.getContext('2d');
       const stream = recCanvas.captureStream(30);
       recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 9_000_000 });
@@ -1710,21 +1871,21 @@ export async function openView3DPro(opts = {}) {
     playBtn.title = playing ? 'Pausa (espacio)' : 'Reproducir (espacio)';
   }
   function syncTime() {
-    const f = duration > 0 ? t / duration : 0;
+    const f = totalDur > 0 ? t / totalDur : 0;
     range.value = String(Math.round(f * 1000));
     timeEl.textContent = `${t.toFixed(2).replace('.', ',')} s`;
   }
   function seek(v) {
-    t = clamp(v, 0, duration);
+    t = clamp(v, 0, totalDur);
     syncTime();
   }
   function togglePlay() {
-    if (t >= duration - 0.01) t = 0;
+    if (t >= totalDur - 0.01) t = 0;
     playing = !playing;
     setPlayState();
   }
   playBtn.addEventListener('click', togglePlay);
-  range.addEventListener('input', () => seek((Number(range.value) / 1000) * duration));
+  range.addEventListener('input', () => seek((Number(range.value) / 1000) * totalDur));
   speedBtn.addEventListener('click', () => {
     const i = SPEEDS.indexOf(speed);
     speed = SPEEDS[(i + 1) % SPEEDS.length];
@@ -1851,11 +2012,20 @@ export async function openView3DPro(opts = {}) {
     const r = stage.getBoundingClientRect();
     W = Math.max(320, Math.round(r.width));
     H = Math.max(220, Math.round(r.height));
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    const base = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(3.2, base * ssFactor);
     renderer.setPixelRatio(dpr);
     renderer.setSize(W, H, false);
     canvas.style.width = `${W}px`;
     canvas.style.height = `${H}px`;
+    if (usePost) {
+      const pw = Math.max(4, Math.floor(W * dpr));
+      const ph = Math.max(4, Math.floor(H * dpr));
+      rtScene.setSize(pw, ph);
+      rtAccA.setSize(pw, ph);
+      rtAccB.setSize(pw, ph);
+      lastBlurT = -1;
+    }
   }
   let ro = null;
   if (typeof ResizeObserver === 'function') {
@@ -1870,23 +2040,52 @@ export async function openView3DPro(opts = {}) {
     raf = requestAnimationFrame(frame);
     const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0;
     lastTs = ts;
+    // calidad adaptativa: mide fps reales y ajusta el supersampling
+    if (usePost && dt > 0) {
+      if (perfSkip > 0) perfSkip -= 1;
+      else {
+        perfAcc += dt;
+        perfN += 1;
+        if (perfN >= 75) {
+          const fpsReal = perfN / perfAcc;
+          perfAcc = 0;
+          perfN = 0;
+          let ss = ssFactor;
+          if (fpsReal < 51) {
+            if (ss >= 1.9) ss = 1.5;
+            else if (ss > 1.05) ss = 1.0;
+          } else if (fpsReal > 58.4) {
+            if (ss < 1.1) ss = 1.5;
+            else if (ss < 1.9) ss = 2.0;
+          }
+          if (ss !== ssFactor) {
+            ssFactor = ss;
+            resize();
+          }
+        }
+      }
+    }
     if (playing && dt > 0) {
       t += dt * speed;
-      if (recActive && t >= duration - 0.01) {
+      if (recActive && t >= totalDur - 0.01) {
         if (tour && tour.idx < TOUR.length - 1) {
           tour.idx += 1;
           sceneState.cutTo(TOUR[tour.idx]);
           t = 0;
           syncTime();
         } else {
-          t = duration;
+          t = totalDur;
           syncTime();
           detenerGrabacion();
         }
-      } else if (t >= duration) {
-        if (loop) t = 0;
-        else {
-          t = duration;
+      } else if (t >= totalDur) {
+        if (loop) {
+          t = 0;
+          lastBlurT = -1;
+          // al reiniciar el bucle la cámara vuelve de golpe al plano inicial
+          if (!sceneState.multi && sceneState.presetId && sceneState.presetId !== 'auto') sceneState.cutTo(sceneState.presetId);
+        } else {
+          t = totalDur;
           playing = false;
           setPlayState();
         }
@@ -1999,6 +2198,17 @@ export async function openView3DPro(opts = {}) {
     },
     get time() {
       return t;
+    },
+    get ssFactor() {
+      return ssFactor;
+    },
+    get usePost() {
+      return usePost;
+    },
+    setSuperSample(v) {
+      ssFactor = Math.max(0.5, Math.min(2.5, Number(v) || 1));
+      perfSkip = 999999;
+      resize();
     },
     get playing() {
       return playing;

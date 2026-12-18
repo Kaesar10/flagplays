@@ -69,6 +69,14 @@ ok(src.includes('Math.exp(-dts') && src.includes('kMul'), 'suavizado de cámara 
 ok(src.includes('setDrawRange(0, cnt)') && src.includes('trailPoints'), 'rastro de puntitos progresivo según avanza el balón');
 ok(src.includes('pl.blob') && src.includes('sombras de contacto (blob)'), 'sombra de contacto (blob) bajo cada jugador');
 ok(!src.includes('clapW') && !src.includes('Clapping'), 'sin celebración (no se necesita)');
+ok(src.includes('function initPost') && src.includes('THREE.WebGLRenderTarget') && src.includes('THREE.HalfFloatType'), 'pipeline de postproceso con render targets HalfFloat');
+ok(src.includes('RRTAndODTFit') && src.includes('toSRGB') && src.includes('NoToneMapping'), 'pase final ACES + sRGB en el shader');
+ok(src.includes('blendMat.uniforms.uA.value = 1 - Math.exp(-dts') && src.includes('rtAccA') && src.includes('rtAccB'), 'motion blur temporal (EMA entre fotogramas)');
+ok(src.includes('ssFactor') && src.includes('setSuperSample') && src.includes('base * ssFactor'), 'supersampling y calidad adaptativa (ssFactor)');
+ok(src.includes('fpsReal') && src.includes('ss = 2.0'), 'ajuste automático de calidad según fps reales');
+ok(src.includes('const PRE_SNAP') && src.includes('preSnap') && src.includes('clip de espera (pre-snap)'), 'fase previa al snap con postura de espera');
+ok(src.includes('cStand = findClip') && src.includes('cJump = findClip') && src.includes('RunningJump'), 'clips nuevos: Standing (pre-snap) y RunningJump (salto en pases profundos)');
+ok(src.includes('postNow = usePost && !sceneState.multi') && src.includes('ACESFilmicToneMapping'), '«4 vistas» pinta directo con ACES (sin romper cuadrantes)');
 ok(src.includes("label: 'Balón'") && src.includes("case") === false, 'cámara que sigue al balón');
 ok(src.includes('SPEEDS = [0.25, 0.5, 1, 1.5, 2]'), 'incluye cámara lenta (0,25×)');
 
