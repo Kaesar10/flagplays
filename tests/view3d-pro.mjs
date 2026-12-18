@@ -77,6 +77,15 @@ ok(src.includes('fpsReal') && src.includes('ss = 2.0'), 'ajuste automático de c
 ok(src.includes('const PRE_SNAP') && src.includes('preSnap') && src.includes('clip de espera (pre-snap)'), 'fase previa al snap con postura de espera');
 ok(src.includes('cStand = findClip') && src.includes('cJump = findClip') && src.includes('RunningJump'), 'clips nuevos: Standing (pre-snap) y RunningJump (salto en pases profundos)');
 ok(src.includes('postNow = usePost && !sceneState.multi') && src.includes('ACESFilmicToneMapping'), '«4 vistas» pinta directo con ACES (sin romper cuadrantes)');
+ok(src.includes('const hudScene = new THREE.Scene()') && src.includes('hudScene.add(labelsGroup)') && src.includes('renderer.render(hudScene, camera)'), 'etiquetas HUD en escena aparte: nítidas por encima del motion blur');
+ok(src.includes("preSnap ? (pl.player.team === 'defense' ? Math.PI : 0) : s.heading"), 'pre-snap: todos miran a la línea (el QB espera de cara, pegado al center)');
+ok(src.includes('Math.exp(-dts * 50)'), 'estela de motion blur visible (rate 50)');
+ok(src.includes('const handMid = new Map()') && src.includes('handR.set(') && src.includes('MiddleHandR'), 'anclas de las manos reales (huesos MiddleHand)');
+ok(src.includes('b.held && b.owner') && src.includes("b.kind === 'snap' || b.kind === 'handoff' || b.kind === 'pitch'"), 'balón en manos / en tránsito entre manos reales');
+ok(src.includes('u < 0.16') && src.includes('const r = fl.fromId ? handR.get(fl.fromId) : null') && src.includes('hmOf(fl.toId)'), 'el pase sale de la mano del lanzador y llega a las manos del receptor');
+ok(src.includes('const aimArmsAt') && src.includes('aimArmsAt(q ? { x: q.x, y: 1.02, z: q.z } : null'), 'brazos apuntando al otro jugador en el snap');
+ok(src.includes('for (const hf of sampler.handoffs || [])') && src.includes('const o = snap.players[hf.toId]'), 'poses de entrega/lateral: el que entrega apunta al receptor');
+ok(src.includes('for (const f of sampler.flights || [])') && src.includes('f.fromId === id') && src.includes('f.toId === id'), 'poses por tramo de pase (pases encadenados: todos lanzan y reciben)');
 ok(src.includes("label: 'Balón'") && src.includes("case") === false, 'cámara que sigue al balón');
 ok(src.includes('SPEEDS = [0.25, 0.5, 1, 1.5, 2]'), 'incluye cámara lenta (0,25×)');
 

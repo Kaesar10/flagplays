@@ -299,6 +299,28 @@ ok(finBall && Math.abs(finBall.x - fin.x1) < 2, 'el balón acaba donde termina e
   ok(bFin && bFin.visible && bFin.held === true, 'el balón sigue con el portador al final (no se queda colgado)');
   ok(scr.meta.isRun === true && scr.meta.throwerId === null, 'la carrera se marca como carrera (sin pose de pase)');
 }
+{
+  // (d) metadatos del balón: dueño, saque center→QB, vuelo con lanzador/receptor
+  const centroB = play.players.find((p) => p.role === 'c');
+  const qbB = play.players.find((p) => p.role === 'qb');
+  ok(sampler.snap && sampler.snap.fromId === centroB.id && sampler.snap.toId === qbB.id, 'el saque va del center al QB');
+  ok(sampler.snap.t1 > sampler.snap.t0, 'el saque tiene duración real');
+  const bAntes = sampler.sample(0.01).ball;
+  ok(bAntes && bAntes.held && bAntes.owner === centroB.id, 'antes del snap el balón pertenece al center');
+  const bSnap = sampler.sample((sampler.snap.t0 + sampler.snap.t1) / 2).ball;
+  ok(bSnap && bSnap.kind === 'snap' && bSnap.from === centroB.id && bSnap.to === qbB.id && bSnap.u > 0 && bSnap.u < 1, 'durante el saque el balón viaja center→QB con su progreso');
+  const f0 = sampler.flights[0];
+  const bVuelo = sampler.sample((f0.t0 + f0.t1) / 2).ball;
+  ok(bVuelo && bVuelo.kind === 'pass' && bVuelo.from === f0.fromId && bVuelo.to === f0.toId, 'el balón en vuelo conoce lanzador y receptor');
+  ok(bVuelo.from === qbB.id && bVuelo.to === x.id, 'el pase de prueba va del QB a X');
+  const bFinal = sampler.sample(sampler.duration - 0.05).ball;
+  ok(bFinal && bFinal.held && bFinal.owner === x.id, 'tras la recepción el balón pertenece a X');
+  // truco: lateral QB→Z y pase Z→QB
+  ok(st.flights[0].fromId === tz.id && st.flights[0].toId === tqb.id, 'el vuelo del truco guarda lanzador Z y receptor QB');
+  ok(st.handoffs[0].kind === 'pitch', 'la entrega QB→Z del truco es un lateral (kind pitch)');
+  ok(st.sample(st.duration - 0.05).ball.owner === tqb.id, 'tras recibir, el balón pertenece al QB');
+}
+
 
 
 

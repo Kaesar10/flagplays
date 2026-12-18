@@ -419,6 +419,7 @@ export function createSampler(play, opts = {}) {
   // Tramos: snap, handoff (entrega), pitch (lateral corto), pass y drop.
   const segs = [];
   const handoffs = [];
+  let snapSeg = null;
   let finalGround = null;
 
   function findClosest(fromId, toId, tMin, tMax) {
@@ -468,6 +469,7 @@ export function createSampler(play, opts = {}) {
       const d0 = dist2(posAt(owner, 0.05), posAt(snapTo, 0.22));
       const dur = clamp(d0 / 14 + 0.1, 0.22, 0.5);
       segs.push({ tipo: 'snap', t0: 0.02, t1: 0.02 + dur, from: owner, to: snapTo });
+      snapSeg = { t0: 0.02, t1: 0.02 + dur, fromId: owner, toId: snapTo };
       tSnapEnd = 0.02 + dur;
       owner = snapTo;
     }
@@ -621,6 +623,7 @@ export function createSampler(play, opts = {}) {
       visible: true,
       inAir: tau < 1.05 && bounce > 0.03,
       held: false,
+      kind: 'ground',
       x: g.x + (g.vx || 0) * slide,
       z: g.z + (g.vz || 0) * slide,
       y: 0.115 + bounce,
@@ -632,7 +635,7 @@ export function createSampler(play, opts = {}) {
     if (!segs.length) {
       if (!carried) return null;
       const h = heldBall(carried, time);
-      return { visible: true, inAir: false, held: true, x: h.x, y: h.y, z: h.z };
+      return { visible: true, inAir: false, held: true, owner: carried, kind: 'held', x: h.x, y: h.y, z: h.z };
     }
     let own = segs[0].from;
     for (let i = 0; i < segs.length; i += 1) {
@@ -642,13 +645,14 @@ export function createSampler(play, opts = {}) {
         const u = clamp((time - s.t0) / Math.max(1e-6, s.t1 - s.t0), 0, 1);
         if (s.tipo === 'pass') {
           const b = passBallAt(s, time);
-          return { visible: true, inAir: true, held: false, x: b.x, y: b.y, z: b.z };
+          return { visible: true, inAir: true, held: false, kind: 'pass', from: s.from, to: s.to, t0: s.t0, t1: s.t1, u, x: b.x, y: b.y, z: b.z };
         }
         if (s.tipo === 'drop') {
           return {
             visible: true,
             inAir: true,
             held: false,
+            kind: 'drop',
             x: s.x0 + (s.x1 - s.x0) * u,
             z: s.z0 + (s.z1 - s.z0) * u,
             y: s.y0 + (0.11 - s.y0) * (u * u),
@@ -662,6 +666,12 @@ export function createSampler(play, opts = {}) {
           visible: true,
           inAir: s.tipo === 'pitch',
           held: s.tipo !== 'pitch',
+          kind: s.tipo,
+          from: s.from,
+          to: s.to,
+          t0: s.t0,
+          t1: s.t1,
+          u,
           x: a.x + (b2.x - a.x) * u,
           z: a.z + (b2.z - a.z) * u,
           y: a.y + (b2.y - a.y) * u + arc * 4 * u * (1 - u),
@@ -672,7 +682,7 @@ export function createSampler(play, opts = {}) {
     }
     if (own) {
       const h = heldBall(own, time);
-      return { visible: true, inAir: false, held: true, x: h.x, y: h.y, z: h.z };
+      return { visible: true, inAir: false, held: true, owner: own, kind: 'held', x: h.x, y: h.y, z: h.z };
     }
     return groundBallAt(time);
   }
@@ -728,6 +738,7 @@ export function createSampler(play, opts = {}) {
     tracks,
     flights: passFlights,
     handoffs,
+    snap: snapSeg,
     sample,
     posAt,
     ballInfo: ballAt,

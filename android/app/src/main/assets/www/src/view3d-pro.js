@@ -1175,9 +1175,11 @@ export async function openView3DPro(opts = {}) {
       rArm: bn('UpperArmR'),
       rFore: bn('LowerArmR'),
       rPalm: bn('PalmR'),
+      rHand: bn('MiddleHandR') || bn('PalmR'),
       lArm: bn('UpperArmL'),
       lFore: bn('LowerArmL'),
       lPalm: bn('PalmL'),
+      lHand: bn('MiddleHandL') || bn('PalmL'),
       torso: bn('Torso'),
       head: bn('Head'),
       hips: bn('Hips'),
@@ -1246,9 +1248,10 @@ export async function openView3DPro(opts = {}) {
     }
   }
 
-  // etiquetas (sprites)
+  // etiquetas (sprites): escena HUD aparte; se pintan nítidas encima del blur
+  const hudScene = new THREE.Scene();
   const labelsGroup = new THREE.Group();
-  scene.add(labelsGroup);
+  hudScene.add(labelsGroup);
   for (const pl of players) {
     const txt = String(pl.player.label || '').slice(0, 3);
     if (!txt) continue;
@@ -1334,6 +1337,8 @@ export async function openView3DPro(opts = {}) {
 
   const tmpV = new THREE.Vector3();
   const tmpTorso = new THREE.Vector3();
+  const tmpHandA = new THREE.Vector3();
+  const tmpHandB = new THREE.Vector3();
   const tmpQ = new THREE.Quaternion();
   const tmpQ2 = new THREE.Quaternion();
   const ZAXIS = new THREE.Vector3(0, 0, 1);
@@ -1350,6 +1355,8 @@ export async function openView3DPro(opts = {}) {
   const vB = new THREE.Vector3();
   const vC = new THREE.Vector3();
   const vDir = new THREE.Vector3();
+  const vTgt = new THREE.Vector3();
+  const vTgt2 = new THREE.Vector3();
 
   function aimBone(bone, child, dirWorld, weight) {
     if (!bone || !child || weight <= 0.001) return;
@@ -1380,9 +1387,8 @@ export async function openView3DPro(opts = {}) {
   }
 
   function poseOverrides(pl, snap, time) {
-    pl.dbg = null;
     const meta = sampler.meta;
-    if (!meta || !pl.bones) return;
+    if (!pl.bones) return;
     const id = pl.player.id;
     const st = snap.players[id];
     const h = st ? st.heading : 0;
@@ -1390,50 +1396,125 @@ export async function openView3DPro(opts = {}) {
     if (!bones.rArm || !bones.rFore || !bones.rPalm || !bones.lArm || !bones.lFore || !bones.lPalm) return;
     pl.wrapper.updateWorldMatrix(true, true);
 
-    // ---------- lanzador: armar el brazo, soltar y seguir ----------
-    if (meta.throwerId === id && meta.releaseAt != null) {
-      const dt = time - meta.releaseAt;
-      if (dt > -0.44 && dt < 0.46) {
-        const wIn = clamp((dt + 0.44) / 0.16, 0, 1);
-        const wOut = clamp(1 - (dt - 0.16) / 0.28, 0, 1);
-        const w = Math.min(wIn, wOut);
+    // Apunta ambos brazos del jugador hacia un punto del mundo (las manos del
+    // otro jugador): así la entrega se ve claramente dirigida al receptor.
+    const aimArmsAt = (target, weight, spread) => {
+      const me = snap.players[id];
+      if (!me || !target) return;
+      const dx = target.x - me.x;
+      const dz = target.z - me.z;
+      const dy = (target.y != null ? target.y : 1.05) - 1.34;
+      const L = Math.hypot(dx, dy, dz) || 1;
+      const fx = dx / L;
+      const fy = dy / L;
+      const fz = dz / L;
+      const lx = Math.cos(me.heading);
+      const lz = -Math.sin(me.heading);
+      for (const [arm, fore, palm, side] of [
+        [bones.lArm, bones.lFore, bones.lPalm, 1],
+        [bones.rArm, bones.rFore, bones.rPalm, -1],
+      ]) {
+        vTgt.set(fx + side * spread * lx, fy + 0.04, fz + side * spread * lz).normalize();
+        aimBone(arm, fore, vTgt, weight);
+        vTgt2.set(fx + side * spread * 0.45 * lx, fy - 0.02, fz + side * spread * 0.45 * lz).normalize();
+        aimBone(fore, palm, vTgt2, weight);
+      }
+    };
+
+    // ---- 1) lanzar / recibir (vale para pases encadenados: cada tramo tiene
+    //         su lanzador y su receptor) ----
+    let throwW = 0;
+    let throwDt = 0;
+    let catchW = 0;
+    let catchDt = 0;
+    for (const f of sampler.flights || []) {
+      if (f.fromId === id) {
+        const dt = time - f.t0;
+        if (dt > -0.44 && dt < 0.46) {
+          const w = Math.min(clamp((dt + 0.44) / 0.16, 0, 1), clamp(1 - (dt - 0.16) / 0.28, 0, 1));
+          if (w > throwW) {
+            throwW = w;
+            throwDt = dt;
+          }
+        }
+      }
+      if (f.toId === id) {
+        const dt = time - f.t1;
+        if (dt > -0.5 && dt < 0.62) {
+          const w = Math.min(clamp((dt + 0.5) / 0.2, 0, 1), clamp(1 - (dt - 0.28) / 0.34, 0, 1));
+          if (w > catchW) {
+            catchW = w;
+            catchDt = dt;
+          }
+        }
+      }
+    }
+    if (throwW > 0.001) {
+      const dt = throwDt;
+      const w = throwW;
+      const u = clamp((dt + 0.42) / 0.42, 0, 1); // 0 = armado atrás, 1 = suelta
+      const e = u * u * (3 - 2 * u);
+      const f2 = clamp(dt / 0.28, 0, 1); // seguimiento
+      let up = lerp3v([-0.55, 0.28, -0.78], [-0.28, 0.55, 0.78], e);
+      up = lerp3v(up, [-0.12, -0.25, 0.96], f2);
+      let fo = lerp3v([-0.12, 0.9, 0.12], [-0.12, 0.78, 0.6], e);
+      fo = lerp3v(fo, [-0.05, -0.05, 0.99], f2);
+      aimBone(bones.rArm, bones.rFore, localDir(h, up[0], up[1], up[2]), w);
+      aimBone(bones.rFore, bones.rPalm, localDir(h, fo[0], fo[1], fo[2]), w);
+      aimBone(bones.lArm, bones.lFore, localDir(h, 0.36, 0.06, 0.93), w * 0.85);
+      aimBone(bones.lFore, bones.lPalm, localDir(h, 0.22, 0.2, 0.95), w * 0.85);
+    }
+    if (catchW > 0.001) {
+      const dt = catchDt;
+      const w = catchW;
+      const k = clamp(dt / 0.3, 0, 1);
+      for (const [arm, fore, palm, side] of [
+        [bones.lArm, bones.lFore, bones.lPalm, 1],
+        [bones.rArm, bones.rFore, bones.rPalm, -1],
+      ]) {
+        const up = lerp3v([side * 0.34, 0.22, 0.91], [side * 0.16, 0.02, 0.98], k);
+        const fo = lerp3v([side * 0.2, 0.58, 0.79], [-side * 0.28, 0.38, 0.88], k);
+        aimBone(arm, fore, localDir(h, up[0], up[1], up[2]), w);
+        aimBone(fore, palm, localDir(h, fo[0], fo[1], fo[2]), w);
+      }
+    }
+
+    // ---- 2) snap: el center pasa el balón hacia atrás (a su QB) y el QB lo
+    //         recibe con las manos delante ----
+    if (sampler.snap) {
+      const sg = sampler.snap;
+      // empieza justo en el snap: antes, el center espera con el balón en la mano
+      if (time > sg.t0 - 0.02 && time < sg.t1 + 0.24) {
+        const w = Math.min(clamp((time - (sg.t0 - 0.02)) / 0.12, 0, 1), clamp(1 - (time - sg.t1) / 0.24, 0, 1));
         if (w > 0.001) {
-          const u = clamp((dt + 0.42) / 0.42, 0, 1); // 0 = armado atrás, 1 = suelta
-          const e = u * u * (3 - 2 * u);
-          const f = clamp(dt / 0.28, 0, 1); // seguimiento
-          // brazo derecho (el de lanzar): su derecha es -x
-          let up = lerp3v([-0.55, 0.28, -0.78], [-0.28, 0.55, 0.78], e);
-          up = lerp3v(up, [-0.12, -0.25, 0.96], f);
-          let fo = lerp3v([-0.12, 0.9, 0.12], [-0.12, 0.78, 0.6], e);
-          fo = lerp3v(fo, [-0.05, -0.05, 0.99], f);
-          aimBone(bones.rArm, bones.rFore, localDir(h, up[0], up[1], up[2]), w);
-          aimBone(bones.rFore, bones.rPalm, localDir(h, fo[0], fo[1], fo[2]), w);
-          // brazo izquierdo: señala al receptor (más bajo, no en V)
-          aimBone(bones.lArm, bones.lFore, localDir(h, 0.36, 0.06, 0.93), w * 0.85);
-          aimBone(bones.lFore, bones.lPalm, localDir(h, 0.22, 0.2, 0.95), w * 0.85);
+          if (id === sg.fromId) {
+            // center: entrega el balón al QB que tiene detrás
+            const q = snap.players[sg.toId];
+            aimArmsAt(q ? { x: q.x, y: 1.02, z: q.z } : null, w, 0.22);
+          } else if (id === sg.toId) {
+            // QB: recibe con las manos tendidas hacia el center
+            const c = snap.players[sg.fromId];
+            aimArmsAt(c ? { x: c.x, y: 1.0, z: c.z } : null, w, 0.26);
+          }
         }
       }
     }
 
-    // ---------- receptor: abre las manos hacia delante y las recoge ----------
-    if (meta.targetId === id && meta.catchAt != null) {
-      const dt = time - meta.catchAt;
-      if (dt > -0.5 && dt < 0.62) {
-        const wIn = clamp((dt + 0.5) / 0.2, 0, 1);
-        const wOut = clamp(1 - (dt - 0.28) / 0.34, 0, 1);
-        const w = Math.min(wIn, wOut);
-        if (w > 0.001) {
-          const k = clamp(dt / 0.3, 0, 1);
-          for (const [arm, fore, palm, side] of [
-            [bones.lArm, bones.lFore, bones.lPalm, 1],
-            [bones.rArm, bones.rFore, bones.rPalm, -1],
-          ]) {
-            const up = lerp3v([side * 0.34, 0.22, 0.91], [side * 0.16, 0.02, 0.98], k);
-            const fo = lerp3v([side * 0.2, 0.58, 0.79], [-side * 0.28, 0.38, 0.88], k);
-            aimBone(arm, fore, localDir(h, up[0], up[1], up[2]), w);
-            aimBone(fore, palm, localDir(h, fo[0], fo[1], fo[2]), w);
-          }
-        }
+    // ---- 3) entregas y laterales: el que entrega extiende los brazos hacia el
+    //         receptor y el receptor abre las manos hacia el balón ----
+    for (const hf of sampler.handoffs || []) {
+      if (time < hf.t0 - 0.18 || time > hf.t1 + 0.24) continue;
+      const w = Math.min(clamp((time - (hf.t0 - 0.18)) / 0.16, 0, 1), clamp(1 - (time - hf.t1) / 0.24, 0, 1));
+      if (w <= 0.001) continue;
+      const esPitch = hf.kind === 'pitch';
+      if (id === hf.fromId) {
+        // el que entrega apunta los brazos al receptor
+        const o = snap.players[hf.toId];
+        aimArmsAt(o ? { x: o.x, y: 1.05, z: o.z } : null, w * (esPitch ? 0.8 : 1), esPitch ? 0.24 : 0.2);
+      } else if (id === hf.toId) {
+        // el que recibe abre las manos hacia el que entrega
+        const o = snap.players[hf.fromId];
+        aimArmsAt(o ? { x: o.x, y: 1.05, z: o.z } : null, w, 0.28);
       }
     }
   }
@@ -1450,8 +1531,11 @@ export async function openView3DPro(opts = {}) {
       const s = snap.players[pl.player.id];
       if (!s) continue;
       const plw = pl.wrapper;
-      // rumbo suavizado: al cambiar de dirección el muñeco gira progresivamente
-      const rawH = s.heading;
+      // rumbo suavizado: al cambiar de dirección el muñeco gira progresivamente.
+      // Antes del snap todos miran a la línea: la ofensiva al fondo (+z), la
+      // defensa hacia la ofensiva (-z). Así el QB espera de cara al campo,
+      // pegado al center, y al snap gira suavemente hacia su ruta.
+      const rawH = preSnap ? (pl.player.team === 'defense' ? Math.PI : 0) : s.heading;
       if (pl.hSm == null || Math.abs(time - (pl.lastWT ?? 0)) > 0.3) pl.hSm = rawH;
       else {
         let dh = rawH - pl.hSm;
@@ -1529,11 +1613,90 @@ export async function openView3DPro(opts = {}) {
         pl.label.visible = sceneState.options.labels;
       }
     }
-    // balón
+    // anclas de las manos (posición real de las manos según el esqueleto animado)
+    const handMid = new Map();
+    const handR = new Map();
+    for (const pl of players) {
+      const bb = pl.bones;
+      if (!bb || !bb.lHand || !bb.rHand) continue;
+      bb.lHand.getWorldPosition(tmpHandA);
+      bb.rHand.getWorldPosition(tmpHandB);
+      handMid.set(pl.player.id, {
+        x: (tmpHandA.x + tmpHandB.x) / 2,
+        y: (tmpHandA.y + tmpHandB.y) / 2 + 0.015,
+        z: (tmpHandA.z + tmpHandB.z) / 2,
+      });
+      handR.set(pl.player.id, { x: tmpHandB.x, y: tmpHandB.y + 0.015, z: tmpHandB.z });
+    }
+    // balón: anclado a las manos REALES (se ve de dónde sale y a dónde llega)
     const b = snap.ball;
     if (b && b.visible) {
       ballMesh.visible = true;
-      ballMesh.position.set(b.x, b.y, b.z);
+      let bx = b.x;
+      let by = b.y;
+      let bz = b.z;
+      const smk = (x) => {
+        const c = clamp(x, 0, 1);
+        return c * c * (3 - 2 * c);
+      };
+      const hmOf = (id2) => (id2 ? handMid.get(id2) : null);
+      if (b.held && b.owner) {
+        // en las manos del que lo tiene
+        const hm = hmOf(b.owner);
+        if (hm) {
+          bx = hm.x;
+          by = hm.y;
+          bz = hm.z;
+          // si va a lanzar en breve, el balón pasa a su mano derecha (armado)
+          for (const fl of sampler.flights || []) {
+            if (fl.fromId === b.owner && time > fl.t0 - 0.42 && time < fl.t0) {
+              const r = handR.get(b.owner);
+              if (r) {
+                const k = smk((time - (fl.t0 - 0.42)) / 0.42);
+                bx += (r.x - bx) * k;
+                by += (r.y - by) * k;
+                bz += (r.z - bz) * k;
+              }
+            }
+          }
+        }
+      } else if (b.kind === 'snap' || b.kind === 'handoff' || b.kind === 'pitch') {
+        // de las manos del que entrega a las del que recibe
+        const a = hmOf(b.from);
+        const c = hmOf(b.to);
+        if (a && c) {
+          const k = smk(b.u);
+          const arc = b.kind === 'pitch' ? 0.24 : 0.035;
+          bx = a.x + (c.x - a.x) * k;
+          bz = a.z + (c.z - a.z) * k;
+          by = a.y + (c.y - a.y) * k + arc * 4 * b.u * (1 - b.u);
+        }
+      } else if (b.kind === 'pass' && b.inAir) {
+        const fl = (sampler.flights || []).find((f2) => time >= f2.t0 && time <= f2.t1);
+        if (fl) {
+          const u = clamp((time - fl.t0) / Math.max(1e-6, fl.t1 - fl.t0), 0, 1);
+          if (u < 0.16) {
+            // sale de la mano derecha del lanzador
+            const r = fl.fromId ? handR.get(fl.fromId) : null;
+            if (r) {
+              const k = smk(u / 0.16);
+              bx += (r.x - bx) * (1 - k);
+              by += (r.y - by) * (1 - k);
+              bz += (r.z - bz) * (1 - k);
+            }
+          } else if (u > 0.8) {
+            // llega a las manos del receptor
+            const hm = hmOf(fl.toId);
+            if (hm) {
+              const k = smk((u - 0.8) / 0.2);
+              bx += (hm.x - bx) * k;
+              by += (hm.y - by) * k;
+              bz += (hm.z - bz) * k;
+            }
+          }
+        }
+      }
+      ballMesh.position.set(bx, by, bz);
       // orientación: eje largo hacia la dirección de vuelo + giro
       let dir = ZAXIS;
       const f = (sampler.flights || []).find((fl) => time >= fl.t0 && time <= fl.t1);
@@ -1644,6 +1807,12 @@ export async function openView3DPro(opts = {}) {
       camera.aspect = W / H;
       camera.updateProjectionMatrix();
       renderer.render(scene, camera);
+      if (!postNow) {
+        const wasAuto = renderer.autoClear;
+        renderer.autoClear = false;
+        renderer.render(hudScene, camera);
+        renderer.autoClear = wasAuto;
+      }
     } else {
       // 4 vistas
       const hw = W / 2;
@@ -1667,6 +1836,12 @@ export async function openView3DPro(opts = {}) {
         renderer.setViewport(vx, vy, vw, vh);
         renderer.setScissor(vx, vy, vw, vh);
         renderer.render(scene, camera);
+        {
+          const wasAuto = renderer.autoClear;
+          renderer.autoClear = false;
+          renderer.render(hudScene, camera);
+          renderer.autoClear = wasAuto;
+        }
       }
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, W, H);
@@ -1690,7 +1865,7 @@ export async function openView3DPro(opts = {}) {
     } else {
       blendMat.uniforms.tPrev.value = rtAccA.texture;
       blendMat.uniforms.tCur.value = rtScene.texture;
-      blendMat.uniforms.uA.value = 1 - Math.exp(-dts * 78);
+      blendMat.uniforms.uA.value = 1 - Math.exp(-dts * 50);
     }
     renderer.setRenderTarget(rtAccB);
     renderer.render(blendScene, postCam);
@@ -1698,6 +1873,13 @@ export async function openView3DPro(opts = {}) {
     finalMat.uniforms.uExposure.value = 1.08;
     renderer.setRenderTarget(null);
     renderer.render(finalScene, postCam);
+    // etiquetas HUD nítidas por encima del motion blur (escena sin fondo)
+    {
+      const wasAuto = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.render(hudScene, camera);
+      renderer.autoClear = wasAuto;
+    }
     const tmp = rtAccA;
     rtAccA = rtAccB;
     rtAccB = tmp;
