@@ -63,7 +63,12 @@ ok(src.includes('function standTexture') && src.includes('function quad(') && !s
 ok(src.includes('LatheGeometry') && src.includes('makeFootballGeometry') === false && src.includes('huso puntiagudo'), 'balón de fútbol americano con forma de huso (LatheGeometry)');
 ok(src.includes('pl.numFront = mkPlane') && src.includes('getWorldPosition(tmpTorso)'), 'dorsales pegados al torso (pecho y espalda)');
 ok(src.includes('function autoCamFor') && src.includes("label: 'Auto'") && src.includes("key: 'air'"), 'cámara Auto con cortes de realización');
-ok(src.includes('Clapping') && src.includes('clapW'), 'celebración con el clip Clapping tras un touchdown');
+ok(src.includes('pl.animT') && src.includes('mx.update(0)') && src.includes('pl.prevT'), 'fase de animación continua (sin saltos de zancada al cambiar de velocidad)');
+ok(src.includes('pl.hSm') && src.includes('hDir'), 'rumbo suavizado por jugador');
+ok(src.includes('Math.exp(-dts') && src.includes('kMul'), 'suavizado de cámara independiente del framerate');
+ok(src.includes('setDrawRange(0, cnt)') && src.includes('trailPoints'), 'rastro de puntitos progresivo según avanza el balón');
+ok(src.includes('pl.blob') && src.includes('sombras de contacto (blob)'), 'sombra de contacto (blob) bajo cada jugador');
+ok(!src.includes('clapW') && !src.includes('Clapping'), 'sin celebración (no se necesita)');
 ok(src.includes("label: 'Balón'") && src.includes("case") === false, 'cámara que sigue al balón');
 ok(src.includes('SPEEDS = [0.25, 0.5, 1, 1.5, 2]'), 'incluye cámara lenta (0,25×)');
 

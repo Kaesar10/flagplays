@@ -490,7 +490,7 @@ function colorizeGeometry(geometry, skeleton, pal) {
 // Cámaras (misma convención que el visor clásico: yardas, +z al fondo)
 // ---------------------------------------------------------------------------
 const CAMERAS = [
-  { id: 'tv', label: 'TV', yaw: 64, pitch: 21, dist: 22, ty: 1.05, tz: 0, fz: 0.5, focus: 'all' },
+  { id: 'tv', label: 'TV', yaw: 58, pitch: 19, dist: 19.5, ty: 1.05, tz: 0, fz: 0.5, focus: 'all' },
   { id: 'sky', label: 'Aérea', yaw: 0, pitch: 58, dist: 26, ty: 0, tz: 0, fz: 0.55, focus: 'all' },
   { id: 'qb', label: 'QB', yaw: 0, pitch: 14, dist: 13.5, ty: 1.2, tz: 0, fz: 4.8, focus: 'qb' },
   { id: 'side', label: 'Lateral', yaw: 88, pitch: 10, dist: 26, ty: 1.25, tz: 0, fz: 0.5, focus: 'all' },
@@ -810,6 +810,10 @@ export async function openView3DPro(opts = {}) {
   const fill = new THREE.DirectionalLight(0x9fc9ff, 0.4);
   fill.position.set(14, 10, 20);
   scene.add(fill);
+  // luz de recorte fría desde atrás: separa las siluetas del fondo
+  const rim = new THREE.DirectionalLight(0x7fb8ff, 0.7);
+  rim.position.set(16, 11, -16);
+  scene.add(rim);
 
   // césped exterior (fuera del campo)
   const apronGeo = new THREE.PlaneGeometry(fld.width + 26, fld.depth + fld.behind + 26);
@@ -1067,9 +1071,8 @@ export async function openView3DPro(opts = {}) {
     const cIdle = findClip(/(^|_)Idle$/i);
     const cWalk = findClip(/(^|_)Walk$/i);
     const cRun = findClip(/(^|_)Run$/i);
-    const cClap = findClip(/(^|_)Clapping$/i);
     const actions = {};
-    for (const [k, clip] of Object.entries({ idle: cIdle, walk: cWalk, run: cRun, clap: cClap })) {
+    for (const [k, clip] of Object.entries({ idle: cIdle, walk: cWalk, run: cRun })) {
       if (!clip) continue;
       const a = mix.clipAction(clip);
       a.play();
@@ -1090,7 +1093,7 @@ export async function openView3DPro(opts = {}) {
       hips: bn('Hips'),
     };
 
-    const pl = { player: p, pal, wrapper, inst, meshes, mixer: mix, actions, bones, label: null, numFront: null, numBack: null, scale: scl };
+    const pl = { player: p, pal, wrapper, inst, meshes, mixer: mix, actions, bones, label: null, numFront: null, numBack: null, scale: scl, hSm: null, lastWT: 0, animT: 0, prevT: null, blob: null, blobOff: 0 };
 
     // dorsal: plano con el número en el pecho y otro en la espalda
     {
@@ -1122,6 +1125,35 @@ export async function openView3DPro(opts = {}) {
     }
     players.push(pl);
     playersById.set(p.id, pl);
+  }
+
+  // sombras de contacto (blob) bajo cada jugador: los asientan en el césped
+  {
+    const cv = document.createElement('canvas');
+    cv.width = 128;
+    cv.height = 128;
+    const cc = cv.getContext('2d');
+    const rg = cc.createRadialGradient(64, 64, 4, 64, 64, 62);
+    rg.addColorStop(0, 'rgba(0,0,0,0.62)');
+    rg.addColorStop(0.55, 'rgba(0,0,0,0.34)');
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    cc.fillStyle = rg;
+    cc.fillRect(0, 0, 128, 128);
+    const btex = new THREE.CanvasTexture(cv);
+    const bmat = new THREE.MeshBasicMaterial({ map: btex, transparent: true, opacity: 0.55, depthWrite: false });
+    const bgeo = new THREE.PlaneGeometry(1, 1);
+    let bi = 0;
+    for (const pl of players) {
+      const m = new THREE.Mesh(bgeo, bmat);
+      m.rotation.x = -Math.PI / 2;
+      m.scale.set(1.05 * pl.pal.size, 0.78 * pl.pal.size, 1);
+      m.position.set(0, 0.013 + bi * 0.0004, 0);
+      m.renderOrder = 1;
+      scene.add(m);
+      pl.blob = m;
+      pl.blobOff = bi * 0.0004;
+      bi += 1;
+    }
   }
 
   // etiquetas (sprites)
@@ -1316,53 +1348,61 @@ export async function openView3DPro(opts = {}) {
     }
   }
 
-  function updateWorld(time) {
+  function updateWorld(time, dt) {
     const snap = sampler.sample(time);
-    const tdT = sampler.outcome && sampler.outcome.result === 'touchdown' ? Number(sampler.outcome.atT ?? 0) : null;
     // jugadores
     for (const pl of players) {
       const s = snap.players[pl.player.id];
       if (!s) continue;
       const plw = pl.wrapper;
+      // rumbo suavizado: al cambiar de dirección el muñeco gira progresivamente
+      const rawH = s.heading;
+      if (pl.hSm == null || Math.abs(time - (pl.lastWT ?? 0)) > 0.3) pl.hSm = rawH;
+      else {
+        let dh = rawH - pl.hSm;
+        while (dh > Math.PI) dh -= Math.PI * 2;
+        while (dh < -Math.PI) dh += Math.PI * 2;
+        pl.hSm += dh * (1 - Math.exp(-(dt || 0.016) * 12));
+      }
+      pl.lastWT = time;
+      const hDir = pl.hSm;
       plw.position.set(s.x, 0, s.z);
-      plw.rotation.y = s.heading;
+      plw.rotation.y = hDir;
       plw.scale.setScalar(pl.pal.size);
+      if (pl.blob) pl.blob.position.set(s.x, 0.013 + pl.blobOff, s.z);
       // animación según velocidad
       const sp = s.speed;
       const idleW = clamp(1 - sp / 1.4, 0, 1);
       const runW = clamp((sp - 2.2) / 2.6, 0, 1);
       const walkW = Math.max(0, 1 - idleW - runW);
       const { actions, mixer: mx } = pl;
-      // tras un touchdown, la ofensiva celebra (clip Clapping)
-      let clapW = 0;
-      if (tdT != null && pl.player.team !== 'defense') clapW = clamp((time - (tdT + 0.3)) / 0.35, 0, 1);
-      if (actions.clap) {
-        actions.clap.setEffectiveWeight(clapW);
-        actions.clap.timeScale = 1;
-      }
-      const baseW = 1 - clapW;
-      if (actions.idle) actions.idle.setEffectiveWeight(idleW * baseW);
-      if (actions.walk) {
-        actions.walk.setEffectiveWeight(walkW * baseW);
-        actions.walk.timeScale = clamp((1.04 * sp) / 1.55, 0.3, 2.2);
-      }
-      if (actions.run) {
-        actions.run.setEffectiveWeight(runW * baseW);
-        actions.run.timeScale = clamp((0.88 * sp) / 4.7, 0.4, 2.4);
-      }
-      if (actions.idle) actions.idle.timeScale = 1;
-      mx.setTime(time);
+      if (actions.idle) actions.idle.setEffectiveWeight(idleW);
+      if (actions.walk) actions.walk.setEffectiveWeight(walkW);
+      if (actions.run) actions.run.setEffectiveWeight(runW);
+      // Fase de animación continua: se integra la velocidad de cada clip en vez
+      // de calcular t*timeScale (que hacía saltar la zancada al cambiar de
+      // velocidad). El ciclo de piernas ya nunca da tirones.
+      const walkRate = clamp((1.04 * sp) / 1.55, 0.3, 2.2);
+      const runRate = clamp((0.88 * sp) / 4.7, 0.4, 2.4);
+      const blendRate = runW > 0.001 ? walkW * walkRate + runW * runRate : walkRate;
+      if (pl.prevT == null || Math.abs(time - pl.prevT) > 0.3) pl.animT = time * blendRate;
+      else pl.animT += (time - pl.prevT) * blendRate;
+      pl.prevT = time;
+      if (actions.walk) actions.walk.time = pl.animT % actions.walk.getClip().duration;
+      if (actions.run) actions.run.time = pl.animT % actions.run.getClip().duration;
+      if (actions.idle) actions.idle.time = time % actions.idle.getClip().duration;
+      mx.update(0);
       poseOverrides(pl, snap, time);
       // dorsales pegados al torso (siguen el balanceo de la animación)
       if (pl.numFront && pl.bones.torso) {
         pl.bones.torso.getWorldPosition(tmpTorso);
-        const fwdx = Math.sin(s.heading);
-        const fwdz = Math.cos(s.heading);
+        const fwdx = Math.sin(hDir);
+        const fwdz = Math.cos(hDir);
         const off = 0.158 * pl.pal.size;
         pl.numFront.position.set(tmpTorso.x + fwdx * off, tmpTorso.y + 0.045, tmpTorso.z + fwdz * off);
-        pl.numFront.rotation.set(0, s.heading, 0);
+        pl.numFront.rotation.set(0, hDir, 0);
         pl.numBack.position.set(tmpTorso.x - fwdx * off, tmpTorso.y + 0.075, tmpTorso.z - fwdz * off);
-        pl.numBack.rotation.set(0, s.heading + Math.PI, 0);
+        pl.numBack.rotation.set(0, hDir + Math.PI, 0);
         pl.numVis = true;
       }
       if (pl.label) {
@@ -1391,6 +1431,20 @@ export async function openView3DPro(opts = {}) {
     } else {
       ballMesh.visible = false;
     }
+    // rastro de puntitos: se dibuja a medida que el balón avanza por el aire
+    if (trailPoints) {
+      const fl = sampler.flights || [];
+      const NP = 26;
+      let cnt = 0;
+      for (const f of fl) {
+        if (time >= f.t1) cnt += NP + 1;
+        else if (time > f.t0) {
+          cnt += Math.min(NP + 1, Math.floor(((time - f.t0) / Math.max(1e-6, f.t1 - f.t0)) * NP) + 1);
+          break;
+        } else break;
+      }
+      trailPoints.geometry.setDrawRange(0, cnt);
+    }
     return snap;
   }
 
@@ -1406,39 +1460,54 @@ export async function openView3DPro(opts = {}) {
     return { key: 'post', yaw: 50, pitch: 17, dist: 16, ty: 1.15, fz: 0.8, focus: 'qb' };
   }
 
-  function renderFrame(time) {
+  // Arranque suave: los jugadores no salen disparados en el fotograma 0;
+  // la primera décima de segundo acelera de forma progresiva.
+  function easeTime(t) {
+    if (!(t > 0)) return 0;
+    let x = t - 0.16 * (1 - Math.exp(-t / 0.1));
+    // en el último tramo se recupera el desfase para que el bucle empalme liso
+    const tail = clamp((t - (duration - 0.3)) / 0.3, 0, 1);
+    x += 0.16 * tail * tail * (3 - 2 * tail);
+    return Math.min(duration, Math.max(0, x));
+  }
+
+  function renderFrame(time, dt = 0.016) {
     if (!renderer) return;
-    updateWorld(time);
+    const te = easeTime(time);
+    updateWorld(te, dt);
+    time = te;
     const db = renderer.getDrawingBufferSize(new THREE.Vector2());
     if (!sceneState.multi) {
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, W, H);
-      // realizador automático (cortes de cámara como en un videojuego)
+      // realizador automático: los cambios de plano se hacen con un barrido
+      // suave de cámara (zoom + giro + paneo) en vez de un corte seco
       if (sceneState.presetId === 'auto') {
         const ac = autoCamFor(time);
         if (sceneState.autoKey !== ac.key) {
           sceneState.autoKey = ac.key;
           sceneState.goal = { yaw: ac.yaw, pitch: ac.pitch, dist: ac.dist };
           sceneState.follow = { ty: ac.ty, fz: ac.fz, focus: ac.focus };
-          sceneState.yaw = ac.yaw;
-          sceneState.pitch = ac.pitch;
-          sceneState.dist = ac.dist;
-          sceneState.target = followTarget(sceneState.follow, sampler.sample(time));
         }
       } else {
         sceneState.autoKey = null;
       }
-      // cámara con suavizado
+      // cámara con suavizado independiente del framerate
+      const dts = Math.max(0.001, Math.min(0.05, dt || 0.016));
+      const kMul = sceneState.presetId === 'auto' ? 1.9 : 1;
       const goal = sceneState.goal;
+      const kRot = 1 - Math.exp(-dts * 9 * kMul);
       let dyaw = ((goal.yaw - sceneState.yaw + 540) % 360) - 180;
-      sceneState.yaw += dyaw * 0.14;
-      sceneState.pitch += (goal.pitch - sceneState.pitch) * 0.14;
-      sceneState.dist += (goal.dist - sceneState.dist) * 0.14;
+      sceneState.yaw += dyaw * kRot;
+      sceneState.pitch += (goal.pitch - sceneState.pitch) * kRot;
+      sceneState.dist += (goal.dist - sceneState.dist) * kRot;
       const snap = sampler.sample(time);
       const tgt = followTarget({ focus: sceneState.follow.focus, ty: sceneState.follow.ty, fz: sceneState.follow.fz }, snap);
-      sceneState.target.x += (tgt.x - sceneState.target.x) * 0.07;
-      sceneState.target.z += (tgt.z - sceneState.target.z) * 0.07;
-      sceneState.target.y += (tgt.y - sceneState.target.y) * (sceneState.follow.focus === 'ball' ? 0.16 : 0.1);
+      const kxz = 1 - Math.exp(-dts * 4.2 * kMul);
+      const kxy = 1 - Math.exp(-dts * (sceneState.follow.focus === 'ball' ? 9 : 6) * kMul);
+      sceneState.target.x += (tgt.x - sceneState.target.x) * kxz;
+      sceneState.target.z += (tgt.z - sceneState.target.z) * kxz;
+      sceneState.target.y += (tgt.y - sceneState.target.y) * kxy;
       applyCamera({ yaw: sceneState.yaw, pitch: sceneState.pitch, dist: sceneState.dist }, sceneState.target);
       camera.fov = 38;
       camera.aspect = W / H;
@@ -1826,7 +1895,7 @@ export async function openView3DPro(opts = {}) {
         syncTime();
       }
     }
-    renderFrame(t);
+    renderFrame(t, dt);
     if (recActive) drawRecBadge();
   }
 

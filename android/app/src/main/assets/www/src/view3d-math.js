@@ -312,9 +312,16 @@ export function createSampler(play, opts = {}) {
       else hi = mid;
     }
     const f = (t - framesT[lo]) / Math.max(1e-6, framesT[hi] - framesT[lo]);
+    // Catmull-Rom (C1): el movimiento entre fotogramas de la simulación (30 Hz)
+    // es una curva suave, sin quiebros de velocidad al pintar a 60 fps.
+    const i0 = Math.max(0, lo - 1);
+    const i3 = Math.min(n - 1, hi + 1);
+    const f2 = f * f;
+    const f3 = f2 * f;
+    const cr = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * f + (2 * a - 5 * b + 4 * c - d) * f2 + (-a + 3 * b - 3 * c + d) * f3);
     return {
-      x: tr.xs[lo] + (tr.xs[hi] - tr.xs[lo]) * f,
-      z: tr.zs[lo] + (tr.zs[hi] - tr.zs[lo]) * f,
+      x: cr(tr.xs[i0], tr.xs[lo], tr.xs[hi], tr.xs[i3]),
+      z: cr(tr.zs[i0], tr.zs[lo], tr.zs[hi], tr.zs[i3]),
     };
   }
 
