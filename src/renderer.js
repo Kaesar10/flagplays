@@ -2,6 +2,7 @@
 // usarse en el editor, en la exportación a PNG y en la impresión.
 import { fieldToPx, makeView, pathLength } from './field.js';
 import { PATH_TYPES, ROLES, passesOf, throwerOf, startPos } from './model.js';
+import { routeGeometry, geometryAt, routePointAtFraction, ROUTE_SPEED, playRouteDuration } from './route-geom.js';
 import {
   DEFAULT_APPEARANCE,
   FIELD_THEMES,
@@ -10,6 +11,7 @@ import {
   resolveRouteStyle,
   resolveTheme,
 } from './appearance.js';
+import { passAimAtPoint } from './sim.js';
 
 // Apariencia activa: la fija main.js cuando el usuario cambia de estilo. Así los
 // módulos que no reciben opciones (impresión, exportación PNG) también respetan
@@ -36,8 +38,8 @@ function esc(s) {
     .replace(/"/g, '&quot;');
 }
 
-/** Velocidad de referencia de un jugador en yardas/segundo. */
-export const ROUTE_SPEED = 7.5;
+/** Velocidad de referencia de un jugador en yardas/segundo (compartida). */
+export { ROUTE_SPEED };
 
 export const COLORS = FIELD_THEMES;
 
@@ -46,66 +48,38 @@ function themeFor(mode, appearance) {
   return resolveTheme(appearance || activeAppearance, mode);
 }
 
-/** Duración de la jugada en segundos. */
+/** Duración de la jugada en segundos. Misma fórmula que la simulación y el 3D:
+ * la ruta más larga a ROUTE_SPEED (7,5 yd/s), acotada a [1,5, 5] s. */
 export function computePlayDuration(play) {
-  let maxYards = 0;
-  for (const p of play.players || []) {
-    if (p.team !== 'offense') continue;
-    const salida = startPos(p);
-    if (p.motion && p.motion.length) {
-      maxYards = Math.max(maxYards, pathLength(p.motion, p.pos));
-    }
-    if (p.path && p.path.length) {
-      maxYards = Math.max(maxYards, pathLength(p.path, salida));
-    }
-  }
-  if (!maxYards) return 1.8;
-  return Math.min(6.5, Math.max(1.8, maxYards / ROUTE_SPEED + 0.5));
+  return playRouteDuration(play);
 }
 
-/** Fracción del recorrido que lleva hecha una ruta en el instante t. */
-function progressAt(player, t, duration) {
-  const delay = player.team === 'defense' ? 0.25 : 0;
-  const span = Math.max(0.2, duration - delay);
-  const f = (t - delay) / span;
-  if (player.team === 'defense') return Math.max(0, Math.min(1, f * 0.95));
-  return Math.max(0, Math.min(1, f));
-}
-
-/** Posición de un jugador en el instante t (yardas). */
+/** Posición de un jugador en el instante t (yardas).
+ * La ofensiva corre a velocidad constante por SU ruta (la misma curva que se
+ * dibuja); la defensa sale 0,25 s más tarde al 95 %. Antes cada jugador iba a
+ * "fracción de la duración" y por eso el 3D parecía cambiar las rutas. */
 export function playerAtTime(player, t, duration) {
-  if (!player.path || !player.path.length) {
+  if (!player || !player.path || !player.path.length) {
     // Sin ruta, al menos sigue el motion si lo tiene.
-    return Array.isArray(player.motion) && player.motion.length ? { ...player.motion.at(-1) } : { ...player.pos };
+    return Array.isArray(player?.motion) && player.motion.length ? { ...player.motion.at(-1) } : { ...(player?.pos || { x: 0, y: 0 }) };
   }
-  return pointAt(player, progressAt(player, t, duration));
+  const geom = routeGeometry(player);
+  if (!geom) return { ...player.pos };
+  const isDef = player.team === 'defense';
+  const delay = isDef ? 0.25 : 0;
+  const speed = ROUTE_SPEED * (isDef ? 0.95 : 1);
+  return geometryAt(geom, speed * Math.max(0, t - delay));
 }
 
-/** Punto sobre la ruta del jugador a una fracción 0..1. */
+/** Punto sobre la ruta del jugador a una fracción 0..1 de su longitud
+ * (misma curva suave que el dibujo). */
 export function pointAt(player, f) {
-  const salida = startPos(player);
-  const pts = [salida, ...player.path];
-  if (pts.length < 2) return { ...salida };
-  const segLens = [];
-  let total = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const len = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    segLens.push(len);
-    total += len;
+  const geom = routeGeometry(player);
+  if (!geom) {
+    const sp = startPos(player);
+    return { x: sp.x, y: sp.y };
   }
-  if (total === 0) return { ...pts[0] };
-  let target = Math.max(0, Math.min(1, f)) * total;
-  for (let i = 0; i < segLens.length; i++) {
-    const len = segLens[i];
-    if (target <= len || i === segLens.length - 1) {
-      const k = len === 0 ? 0 : target / len;
-      const a = pts[i];
-      const b = pts[i + 1];
-      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
-    }
-    target -= len;
-  }
-  return { ...pts[pts.length - 1] };
+  return geometryAt(geom, Math.max(0, Math.min(1, Number(f) || 0)) * geom.total);
 }
 
 /** Puntos de la ruta en píxeles, incluyendo la posición inicial. */
@@ -558,12 +532,18 @@ function ballSuelto(play, view, th, opts) {
  */
 export function puntoDeRecepcion(play, leg, desde, hasta, dur) {
   const release = Number(leg.releaseAt ?? play.ball?.releaseAt ?? 0.9);
-  const alFinal = play.ball?.aimEnd !== false;
   const ruta = Array.isArray(hasta.path) ? hasta.path : [];
-  if (alFinal && ruta.length) {
-    const ultimo = ruta[ruta.length - 1];
-    return { x: ultimo.x, y: ultimo.y };
+  // Punto de recepción elegido a mano (0 = inicio de su ruta, 1 = final).
+  const frac = play.ball?.passAt;
+  if (frac != null && Number.isFinite(Number(frac))) {
+    // Punto real donde recibe: el mismo plan que usa la simulación (inicio,
+    // medio o final de su ruta; si no llega a tiempo, lo antes posible).
+    const plan = passAimAtPoint(desde, hasta, Number(frac), dur ?? computePlayDuration(play));
+    return plan.aim;
   }
+  // Auto: donde estará el receptor cuando llegue el balón (adelanto real, el
+  // mismo que usa la simulación). Antes por defecto se dibujaba hasta el final
+  // de la ruta, que no era donde se producía la recepción.
   let objetivo = playerAtTime(hasta, release + 0.5, dur);
   for (let i = 0; i < 3; i += 1) {
     const salida = playerAtTime(desde, release, dur);
@@ -587,6 +567,15 @@ export function puntoDeSalida(play, leg, desde, dur) {
     const ruta = Array.isArray(desde.path) ? desde.path : [];
     const objetivo = leg.fromIndex < 0 ? desde.pos : ruta[leg.fromIndex];
     if (objetivo) return { x: objetivo.x, y: objetivo.y };
+  }
+  const frac = play?.ball?.passAt;
+  if (frac != null && Number.isFinite(Number(frac))) {
+    const hasta = (play?.players || []).find((p) => p.id === leg?.toId);
+    if (hasta) {
+      const d = dur ?? computePlayDuration(play);
+      const plan = passAimAtPoint(desde, hasta, Number(frac), d);
+      return playerAtTime(desde, plan.tRel, d);
+    }
   }
   const release = Number(leg?.releaseAt ?? play?.ball?.releaseAt ?? 0.9);
   return playerAtTime(desde, release, dur);
@@ -657,23 +646,50 @@ function ballLayer(play, view, th, opts) {
     }
     return suelto + out.join('');
   }
-  const speed = 22;
-  const travel = Math.hypot(targetPx.x - qbPx.x, targetPx.y - qbPx.y) / view.ppy / speed;
-  const f = Math.max(0, Math.min(1, (t - release) / Math.max(0.12, travel)));
-  const bx = qbPx.x + (targetPx.x - qbPx.x) * f;
-  const by = qbPx.y + (targetPx.y - qbPx.y) * f;
-  const arc = Math.sin(f * Math.PI) * view.ppy * 1.6;
-  const angle = (Math.atan2(targetPx.y - qbPx.y, targetPx.x - qbPx.x) * 180) / Math.PI;
-  const parts = [];
-  if (f < 1) {
-    parts.push(
-      `<line x1="${n(qbPx.x)}" y1="${n(qbPx.y)}" x2="${n(bx)}" y2="${n(by)}" stroke="${th.throwLine}" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round" opacity="0.55"/>`
-    );
+  // ¿Dónde y cuándo lo recibe? Mismo criterio que la simulación:
+  // - con passAt: plan de pase al punto elegido de la ruta del receptor;
+  // - sin passAt: adelanto al receptor en marcha desde el lanzamiento.
+  let catchPos = null;
+  let catchT = null;
+  const frac = play.ball?.passAt;
+  if (frac != null && Number.isFinite(Number(frac)) && Array.isArray(target.path) && target.path.length) {
+    const aim = passAimAtPoint(qb, target, Number(frac), dur);
+    catchPos = aim.aim;
+    catchT = aim.tRel + aim.eta;
+  } else {
+    let eta = 0.5;
+    for (let i = 0; i < 4; i += 1) {
+      const qbr = playerAtTime(qb, release, dur);
+      catchPos = playerAtTime(target, Math.min(dur, release + eta), dur);
+      eta = Math.max(0.12, Math.hypot(catchPos.x - qbr.x, catchPos.y - qbr.y) / 22);
+    }
+    catchT = Math.min(dur, release + eta);
   }
-  parts.push(
-    `<g transform="rotate(${n(angle)} ${n(bx)} ${n(by)})"><ellipse cx="${n(bx)}" cy="${n(by - arc)}" rx="${n(bs * 1.1)}" ry="${n(bs * 0.6)}" fill="${th.ball}" stroke="${th.ballStripe}" stroke-width="0.8"/></g>`
+  const catchPx = fieldToPx(catchPos, view);
+  const flight = Math.max(0.12, catchT - release);
+  if (t < catchT) {
+    const f = Math.max(0, Math.min(1, (t - release) / flight));
+    const bx = qbPx.x + (catchPx.x - qbPx.x) * f;
+    const by = qbPx.y + (catchPx.y - qbPx.y) * f;
+    const arc = Math.sin(f * Math.PI) * view.ppy * 1.6;
+    const angle = (Math.atan2(catchPx.y - qbPx.y, catchPx.x - qbPx.x) * 180) / Math.PI;
+    const parts = [];
+    if (f < 1) {
+      parts.push(
+        `<line x1="${n(qbPx.x)}" y1="${n(qbPx.y)}" x2="${n(bx)}" y2="${n(by)}" stroke="${th.throwLine}" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round" opacity="0.55"/>`
+      );
+    }
+    parts.push(
+      `<g transform="rotate(${n(angle)} ${n(bx)} ${n(by)})"><ellipse cx="${n(bx)}" cy="${n(by - arc)}" rx="${n(bs * 1.1)}" ry="${n(bs * 0.6)}" fill="${th.ball}" stroke="${th.ballStripe}" stroke-width="0.8"/></g>`
+    );
+    return suelto + parts.join('');
+  }
+  // Ya la tiene en las manos: el balón viaja con el receptor.
+  const angle2 = (Math.atan2(targetPx.y - catchPx.y, targetPx.x - catchPx.x) * 180) / Math.PI;
+  return (
+    suelto +
+    `<g transform="rotate(${n(angle2)} ${n(targetPx.x)} ${n(targetPx.y)})"><ellipse cx="${n(targetPx.x)}" cy="${n(targetPx.y)}" rx="${n(bs * 1.05)}" ry="${n(bs * 0.58)}" fill="${th.ball}" stroke="${th.ballStripe}" stroke-width="0.8"/></g>`
   );
-  return suelto + parts.join('');
 }
 
 function captionLayer(play, view, th, opts) {

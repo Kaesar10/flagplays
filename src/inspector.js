@@ -446,6 +446,32 @@ export function createInspector({ root, store, presets, actions }) {
     range.addEventListener('change', () => store.actions.setBall({ releaseAt: Number(range.value) }));
     releaseRow.append(h('label', { class: 'lbl', text: 'Lanzamiento' }), range, releaseVal);
     ballSec.push(releaseRow);
+    // Punto de recepción: dónde recibe el receptor a lo largo de su ruta.
+    if (play.ball?.targetId) {
+      const passAtVal = play.ball?.passAt;
+      ballSec.push(
+        row(
+          'Recepción',
+          select(
+            [
+              { value: '', label: 'Auto · donde llegue' },
+              { value: '0', label: 'Inicio de la ruta · pase rápido' },
+              { value: '0.25', label: '25 % de la ruta' },
+              { value: '0.5', label: 'Mitad de la ruta' },
+              { value: '0.75', label: '75 % de la ruta' },
+              { value: '1', label: 'Final de la ruta' },
+            ],
+            passAtVal == null ? '' : String(passAtVal),
+            (v) => store.actions.setBall({ passAt: v === '' ? null : Number(v) }),
+            { label: 'Punto de recepción en la ruta del receptor' }
+          )
+        ),
+        h('div', {
+          class: 'hint',
+          text: 'Dónde recibe el receptor: al inicio de su ruta (pase rápido nada más el snap), a mitad, al final… Con un punto elegido, el lanzamiento se calcula solo para que el balón le llegue ahí; el deslizador Lanzamiento solo se usa en Auto.',
+        })
+      );
+    }
     out.push(sec('ball', 'Balón', ballSec));
 
     return out;

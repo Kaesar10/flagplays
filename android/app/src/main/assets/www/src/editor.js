@@ -403,12 +403,29 @@ function menuReceptorDe(playerId, ancla) {
               onClick: () => store.actions.setBall({ path: (ball.path || []).slice(0, -1) }),
             })
           : null,
-        ctxBtn({
-          label: play.ball?.aimEnd !== false ? 'Pase al final ✓' : 'Pase al final',
-          icono: 'flag',
-          title: 'El trazo del pase termina donde estará el receptor',
-          onClick: () => store.actions.setBall({ aimEnd: play.ball?.aimEnd === false }),
-        }),
+        (() => {
+          // Dónde recibe el receptor: auto (donde llegue) → inicio → mitad → final.
+          const pa = play.ball?.passAt;
+          const etiqueta =
+            pa == null
+              ? 'Recepción: auto'
+              : Number(pa) <= 0.01
+                ? 'Recepción: inicio ✓'
+                : Number(pa) < 0.4
+                  ? `Recepción: ${Math.round(Number(pa) * 100)} %`
+                  : Number(pa) < 0.7
+                    ? 'Recepción: mitad ✓'
+                    : Number(pa) < 0.99
+                      ? 'Recepción: 75 %'
+                      : 'Recepción: final ✓';
+          const siguiente = pa == null ? 0 : Number(pa) <= 0.01 ? 0.5 : Number(pa) < 0.7 ? 1 : null;
+          return ctxBtn({
+            label: etiqueta,
+            icono: 'flag',
+            title: 'Dónde recibe el receptor: auto → inicio de su ruta → mitad → final → auto',
+            onClick: () => store.actions.setBall({ passAt: siguiente }),
+          });
+        })(),
         tramos
           ? ctxBtn({
               label: 'Borrar recorrido',

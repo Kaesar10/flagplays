@@ -8,7 +8,8 @@
 // No hay Math.random en ningún sitio; el "ruido" humano sale de un hash del
 // índice del jugador y de funciones seno del tiempo.
 
-import { passesOf } from './model.js';
+import { passesOf, startPos } from './model.js';
+import { routeGeometry, geometryAt, ROUTE_SPEED, playRouteDuration, routePointAtFraction, routeLength } from './route-geom.js';
 
 export const LEVELS = {
   youth: { label: 'Juvenil', reactDelay: 0.42, speed: 0.82, aggression: 0.55 },
@@ -96,20 +97,11 @@ function levelKey(level) {
 // Rutas
 // ---------------------------------------------------------------------------
 
-/** Prepara una ruta (polilínea desde pos) con longitudes acumuladas. */
+/** Prepara una ruta con longitudes acumuladas. Usa la MISMA geometría que el
+ * diagrama: arranca donde acaba el motion y respeta los tramos `smooth`
+ * (Catmull-Rom). Antes aquí se trataban como rectas y la ruta cambiaba en 3D. */
 function buildRoute(player) {
-  const start = { x: num(player?.pos?.x), y: num(player?.pos?.y) };
-  const pts = [start];
-  const cum = [0];
-  let total = 0;
-  for (const raw of Array.isArray(player?.path) ? player.path : []) {
-    const pt = { x: num(raw?.x), y: num(raw?.y) };
-    const prev = pts[pts.length - 1];
-    total += Math.hypot(pt.x - prev.x, pt.y - prev.y);
-    pts.push(pt);
-    cum.push(total);
-  }
-  return { pts, cum, total };
+  return routeGeometry(player);
 }
 
 /** Punto a una distancia recorrida (yardas) sobre la ruta. Se detiene al final. */
@@ -130,16 +122,10 @@ function routePos(route, travel) {
   return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
 }
 
-/** Duración de la jugada: la ruta más larga / 7.5 yd/s, acotada a [1.5, 5]. */
+/** Duración de la jugada: la ruta más larga / 7.5 yd/s, acotada a [1.5, 5].
+ * Compartida con el diagrama (renderer.computePlayDuration) y el 3D. */
 export function playDuration(play) {
-  const players = Array.isArray(play?.players) ? play.players : [];
-  let maxYds = 0;
-  for (const p of players) {
-    if (!p || !Array.isArray(p.path) || !p.path.length) continue;
-    const yds = buildRoute(p).total;
-    if (yds > maxYds) maxYds = yds;
-  }
-  return clamp(Math.max(1.5, maxYds / OFF_SPEED), 1.5, MAX_DURATION);
+  return playRouteDuration(play);
 }
 
 // ---------------------------------------------------------------------------
@@ -165,7 +151,8 @@ export function interpolate(play, t, opts = {}) {
       const speed = isDefense ? OFF_SPEED * level.speed : OFF_SPEED;
       positions[p.id] = routePos(route, speed * Math.max(0, time - delay));
     } else {
-      positions[p.id] = { x: num(p?.pos?.x), y: num(p?.pos?.y) };
+      const sp = startPos(p);
+      positions[p.id] = { x: num(sp.x), y: num(sp.y) };
     }
   }
   return positions;
@@ -554,6 +541,53 @@ function planThrow(qbPos, receiver, tThrow, duration, posOf) {
   return { aim: { x: aim.x, y: aim.y }, eta };
 }
 
+/** Pase a un punto concreto de la ruta del receptor (fracción 0..1 de su ruta).
+ *  Calcula el lanzamiento para que el balón llegue a ese punto cuando el
+ *  receptor pasa por él (así se puede pasar «al inicio de la ruta», no al
+ *  final). Si no da tiempo material, se lanza lo antes posible y se apunta a
+ *  donde estará el receptor al llegar. Devuelve { aim, eta, tRel }. */
+function planThrowAtPoint(qb, receiver, frac, duration, posOf) {
+  const L = routeLength(receiver);
+  const P = routePointAtFraction(receiver, frac);
+  const tReach = L > 1e-6 ? (frac * L) / OFF_SPEED : 0;
+  const minRel = 0.2;
+  let tRel = Math.max(minRel, Math.min(Math.max(minRel, duration - 0.12), tReach - 0.4));
+  for (let i = 0; i < 8; i += 1) {
+    const q = posOf(qb, tRel);
+    const eta = Math.max(0.05, dist(q, P) / BALL_SPEED);
+    const next = tReach - eta;
+    if (next <= minRel) {
+      tRel = minRel;
+      break;
+    }
+    tRel = Math.min(Math.max(minRel, duration - 0.1), next);
+  }
+  let q = posOf(qb, tRel);
+  let eta = Math.max(0.05, dist(q, P) / BALL_SPEED);
+  let aim = P;
+  if (tRel + eta > tReach + 0.02) {
+    // No llega a tiempo al punto elegido: apuntar a donde estará el receptor.
+    for (let i = 0; i < 4; i += 1) {
+      aim = posOf(receiver, Math.min(MAX_RELEASE_AT, tRel + eta));
+      eta = Math.max(0.05, dist(q, aim) / BALL_SPEED);
+    }
+  }
+  return { aim: { x: aim.x, y: aim.y }, eta, tRel: Math.max(0, tRel) };
+}
+
+/** Punto de recepción (para el diagrama 2D) de un pase programado a una
+ *  fracción de la ruta del receptor. Mismo cálculo que la simulación. */
+export function passAimAtPoint(desde, hasta, frac, duration) {
+  const posOf = (p, t) => {
+    const g = routeGeometry(p);
+    if (g) return geometryAt(g, OFF_SPEED * Math.max(0, t));
+    const sp = startPos(p);
+    return { x: num(sp.x), y: num(sp.y) };
+  };
+  const dur = clamp(num(duration, 2.5), 1.5, MAX_DURATION);
+  return planThrowAtPoint(desde, hasta, clamp(num(frac, 0), 0, 1), dur, posOf);
+}
+
 function updateDefense(defenders, ctx) {
   const { t, qbPos, duration, field, ball, ballAim, recs, posAt } = ctx;
   const ballInAir = !!ball && ball.inAir;
@@ -672,7 +706,9 @@ export function simulate(play, opts = {}) {
   }
   const posOf = (p, t) => {
     const r = routes.get(p.id);
-    return r ? routePos(r, OFF_SPEED * Math.max(0, t)) : { x: num(p?.pos?.x), y: num(p?.pos?.y) };
+    if (r) return routePos(r, OFF_SPEED * Math.max(0, t));
+    const sp = startPos(p);
+    return { x: num(sp.x), y: num(sp.y) };
   };
   const offById = new Map(offense.map((p) => [p.id, p]));
   const posAt = (id, t) => {
@@ -695,6 +731,26 @@ export function simulate(play, opts = {}) {
   const qb = lanzador || offense.find((p) => p.role === 'qb') || offense[0] || null;
   const qbReads = opts.qbReads !== false;
   const releaseAt = clamp(num(play?.ball?.releaseAt, 0.9), 0, Math.max(0, duration - DT * 0.5));
+  // Punto de recepción elegido (0 = inicio de la ruta del receptor, 1 = final).
+  const passAtRaw = play?.ball?.passAt;
+  const passAtNum = passAtRaw === null || passAtRaw === undefined || passAtRaw === '' ? NaN : Number(passAtRaw);
+  const passAt = Number.isFinite(passAtNum) ? clamp(passAtNum, 0, 1) : null;
+  // Jugada de carrera: no hay pase; el balón va al portador (targetId, RB o motion).
+  const isRunPlay = /carrera|run play/i.test(String(play?.category || '')) && !(passAt != null);
+  let runCarrier = null;
+  if (isRunPlay) {
+    const tidR = play?.ball?.targetId;
+    runCarrier = (tidR && offense.find((p) => p.id === tidR)) || null;
+    if (!runCarrier) runCarrier = offense.find((p) => p.role === 'rb') || null;
+    if (!runCarrier) runCarrier = offense.find((p) => Array.isArray(p.motion) && p.motion.length) || null;
+    if (!runCarrier) runCarrier = qb || offense[0] || null;
+  }
+  // Pase programado a un punto de la ruta (inicio / medio / final).
+  let scheduledPass = null;
+  if (passAt != null && designatedId && qb) {
+    const tp = offense.find((p) => p.id === designatedId);
+    if (tp) scheduledPass = planThrowAtPoint(qb, tp, passAt, duration, posOf);
+  }
 
   const expMap = expandAssignments(play, level, { respectDefensePaths: !!opts.respectDefensePaths });
   const defenders = defense.map((p, idx) => {
@@ -760,11 +816,23 @@ export function simulate(play, opts = {}) {
       if (!prev || o.sep > prev.maxSep) openHistory.set(o.playerId, { maxSep: o.sep, t });
     }
 
-    if (!outcome && !throwInfo && recs.length) {
+    if (!isRunPlay && !outcome && !throwInfo && recs.length) {
       const cands = candidateList(open, offAtT, qbPos);
 
+      // Pase programado a un punto concreto de la ruta del receptor.
+      if (scheduledPass && t + 1e-9 >= scheduledPass.tRel) {
+        throwInfo = {
+          t,
+          targetId: designatedId,
+          qbPos: { ...qbPos },
+          aim: scheduledPass.aim,
+          eta: Math.max(0.06, scheduledPass.tRel + scheduledPass.eta - t),
+        };
+        ball = { x: qbPos.x, y: qbPos.y, inAir: true };
+      }
+
       // Lectura temprana: el objetivo designado está tapado y hay otra ventana.
-      if (qbReads && designatedId && t < releaseAt) {
+      if (!throwInfo && qbReads && designatedId && t < releaseAt && passAt == null) {
         const dest = cands.find((c) => c.playerId === designatedId);
         if (dest && dest.state === 'covered') {
           if (coveredSince === null) coveredSince = t;
@@ -783,7 +851,7 @@ export function simulate(play, opts = {}) {
       // suelta el balón antes del releaseAt programado. Sin esto, cualquier
       // defensa con un rusher decidiría la jugada por sack y la cobertura no
       // llegaría a influir en el resultado.
-      if (!throwInfo && !outcome && t < releaseAt && t + 1e-9 >= HOT_READ_MIN_T) {
+      if (!throwInfo && !outcome && passAt == null && t < releaseAt && t + 1e-9 >= HOT_READ_MIN_T) {
         const pressure = nearestRusherDistance(defenders, qbPos);
         if (pressure <= PRESSURE_RADIUS) {
           let hot = null;
@@ -801,7 +869,7 @@ export function simulate(play, opts = {}) {
         }
       }
 
-      if (!throwInfo && !outcome && t + 1e-9 >= releaseAt) {
+      if (!throwInfo && !outcome && passAt == null && t + 1e-9 >= releaseAt) {
         let chosen = null;
         if (qbReads) {
           chosen = bestOpenCandidate(cands, null) || bestCandidate(cands, null);
@@ -842,6 +910,17 @@ export function simulate(play, opts = {}) {
       }
     }
 
+    // Carrera: el balón va en las manos del portador (sin pase).
+    if (isRunPlay && runCarrier) {
+      const cp = offAtT.get(runCarrier.id);
+      if (cp) ball = { x: cp.x, y: cp.y, inAir: false };
+    }
+    // Tras la recepción el balón sigue al receptor (el visor 2D lo dibuja ahí).
+    if (outcome && !isRunPlay && outcome.targetId && (outcome.result === 'catch' || outcome.result === 'touchdown')) {
+      const rp = offAtT.get(outcome.targetId);
+      if (rp) ball = { x: rp.x, y: rp.y, inAir: false };
+    }
+
     // Sack: un rusher llega al QB antes de que salga el balón.
     if (!throwInfo && !outcome) {
       for (const d of defenders) {
@@ -870,7 +949,16 @@ export function simulate(play, opts = {}) {
 
   // Resolución de la jugada si no terminó durante el bucle.
   if (!outcome) {
-    if (throwInfo) {
+    if (isRunPlay && runCarrier) {
+      const last = frames[frames.length - 1];
+      const cp = last.positions[runCarrier.id] || { x: num(runCarrier.pos?.x), y: num(runCarrier.pos?.y) };
+      const depthF = num(field.depth, 26);
+      const yds = round2(Math.max(0, cp.y));
+      outcome =
+        cp.y >= depthF - 0.05
+          ? { result: 'touchdown', targetId: runCarrier.id, separation: 0, atT: last.t, yards: yds }
+          : { result: 'run', targetId: runCarrier.id, separation: 0, atT: last.t, yards: yds };
+    } else if (throwInfo) {
       const last = frames[frames.length - 1];
       const recPos = last.positions[throwInfo.targetId] || throwInfo.aim;
       const sepLast = nearestDefenderSep(recPos, defenders);
@@ -894,7 +982,7 @@ export function simulate(play, opts = {}) {
   const hist = targetId ? openHistory.get(targetId) : null;
   const separation = round2(Number.isFinite(outcome.separation) ? outcome.separation : 0);
   const at = round2(Number.isFinite(outcome.atT) ? outcome.atT : duration);
-  const reason = buildReason(outcome.result, players, targetId, separation, at);
+  const reason = buildReason(outcome.result, players, targetId, separation, at, outcome.yards);
 
   return {
     duration,
@@ -909,6 +997,8 @@ export function simulate(play, opts = {}) {
       separation,
       // Segundo en el que se decide la jugada (lanzamiento, llegada o sack).
       at,
+      // Yardas ganadas (solo carreras).
+      ...(outcome.yards != null ? { yards: outcome.yards } : {}),
     },
     players: trajectories,
   };
@@ -928,12 +1018,15 @@ function ventanaTxt(sep) {
   return sep >= 20 ? 'sin un defensor cerca' : `con ${fmtYd(sep)} yardas de ventana`;
 }
 
-function buildReason(result, players, targetId, separation, at) {
+function buildReason(result, players, targetId, separation, at, yards) {
   const label = playerLabel(players, targetId) || 'el receptor';
   const qbPlayer = (players || []).find((p) => p && p.team !== 'defense' && p.role === 'qb');
   const qbLabel = playerLabel(players, qbPlayer?.id) || 'el mariscal';
   switch (result) {
+    case 'run':
+      return `${label} se queda con el balón y avanza ${fmtYd(Number(yards) || 0).replace('.', ',')} yardas.`;
     case 'touchdown':
+      if (yards != null) return `${label} se escapa y llega a la end zone.`;
       return `${label} llega a la end zone ${ventanaTxt(separation)} y anota.`;
     case 'catch':
       return `${label} queda abierto ${ventanaTxt(separation)} y completa el pase.`;
@@ -1036,9 +1129,15 @@ export function gradeMatchup(play, defense, opts = {}) {
   let reason;
 
   switch (o.result) {
+    case 'run': {
+      const yds = Number(o.yards) || 0;
+      grade = yds >= 8 ? 'strong' : yds >= 4 ? 'ok' : 'tough';
+      reason = `${label} corre hasta las ${fmtYd(yds).replace('.', ',')} yardas: ${yds >= 8 ? 'gana terreno con claridad' : yds >= 4 ? 'gana lo justo para mover cadenas' : 'la defensa lo frena pronto'}.`;
+      break;
+    }
     case 'touchdown':
       grade = 'strong';
-      reason = `${label} llega a la end zone ${ventanaTxt(sep)}: la defensa no llega a tiempo.`;
+      reason = o.yards != null ? `${label} se escapa y llega a la end zone.` : `${label} llega a la end zone ${ventanaTxt(sep)}: la defensa no llega a tiempo.`;
       break;
     case 'catch':
       if (sep >= 2) {

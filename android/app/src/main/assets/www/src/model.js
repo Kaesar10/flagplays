@@ -97,6 +97,14 @@ function normPt(p) {
   };
 }
 
+/** Punto de recepción en la ruta del receptor: null = automático (donde llegue),
+ *  0 = inicio de su ruta, 1 = final. */
+export function normalizePassAt(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : null;
+}
+
 export function createPlay(partial = {}) {
   const now = Date.now();
   const format = partial.format || 7;
@@ -134,6 +142,9 @@ export function createPlay(partial = {}) {
         : [],
       // El pase se dibuja hasta el final de la ruta del receptor.
       aimEnd: partial.ball?.aimEnd !== false,
+      // Dónde recibe el receptor: null = auto (donde llegue), 0 = inicio de su
+      // ruta, 1 = final (o cualquier fracción intermedia 0..1).
+      passAt: normalizePassAt(partial.ball?.passAt),
       // Balón colocado a mano y su recorrido dibujado (lateral, toss, pase suelto).
       anchor: normalizeBallAnchor(partial.ball?.anchor),
       path: Array.isArray(partial.ball?.path)
@@ -224,6 +235,7 @@ function normalizeBall(ball) {
           }))
       : [],
     aimEnd: ball?.aimEnd !== false,
+    passAt: normalizePassAt(ball?.passAt),
     anchor: normalizeBallAnchor(ball?.anchor),
     path: Array.isArray(ball?.path)
       ? ball.path.slice(0, 40).map((pt) => ({

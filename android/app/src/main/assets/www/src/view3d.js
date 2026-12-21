@@ -24,6 +24,7 @@ import {
   mixHex,
 } from './appearance.js';
 import { startPos } from './model.js';
+import { smoothChain } from './route-geom.js';
 import {
   createSampler,
   makeCamera,
@@ -154,14 +155,15 @@ function buildRouteLines(play, appearance, theme) {
     }
     const color = rc || (p.team === 'defense' ? theme.defRoute : theme.route) || '#ffffff';
     if (Array.isArray(p.motion) && p.motion.length) {
-      out.push({ color, dashed: true, pts: [p.pos, ...p.motion].map((q) => ({ x: q.x, y: 0.035, z: q.y })) });
+      // mismo trazo que el diagrama (curvas suaves incluidas)
+      out.push({ color, dashed: true, pts: smoothChain(p.pos, p.motion).map((q) => ({ x: q.x, y: 0.035, z: q.y })) });
     }
     if (Array.isArray(p.path) && p.path.length) {
       const ini = startPos(p);
       out.push({
         color,
         dashed: false,
-        pts: [{ x: ini.x, y: 0.04, z: ini.y }, ...p.path.map((q) => ({ x: q.x, y: 0.04, z: q.y }))],
+        pts: smoothChain(ini, p.path).map((q) => ({ x: q.x, y: 0.04, z: q.y })),
       });
     }
   }
@@ -873,7 +875,7 @@ function clamp(v, a, b) {
 export function createScene(play, opts = {}) {
   // Por defecto se representa la jugada tal como está diseñada (pase y receptor
   // elegidos); la lectura del QB queda para el modo Simular/análisis.
-  const sampler = createSampler(play, { qbReads: opts.qbReads === true, level: opts.level || 'rec' });
+  const sampler = createSampler(play, { qbReads: opts.qbReads !== false, level: opts.level || 'rec' });
   const appearance = normalizeAppearance(opts.appearance || getActiveAppearance() || {});
   const theme = resolveTheme(appearance, 'editor');
   const fld = fieldExtents(play);

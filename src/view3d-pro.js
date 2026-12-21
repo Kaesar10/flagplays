@@ -20,6 +20,7 @@ import { getActiveAppearance } from './renderer.js';
 import { normalizeAppearance, resolveTheme, resolvePlayerVisual, resolveRouteStyle, mixHex } from './appearance.js';
 import { startPos } from './model.js';
 import { createSampler, fieldExtents } from './view3d-math.js';
+import { smoothChain, motionGeometry, geometryAt } from './route-geom.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -531,13 +532,42 @@ export function closeView3DPro() {
   }
 }
 
+/** Copia la jugada con la x espejada. La cámara de three.js mira desde detrás
+ * con +y arriba: en ese sistema +x queda a la IZQUIERDA, al revés que el
+ * diagrama 2D (que tiene +x a la derecha). Espejar el modelo hace que el 3D se
+ * vea igual que el dibujo: las rutas dejan de "cambiar" al abrir el 3D. */
+function mirrorPlayX(raw) {
+  if (!raw) return raw;
+  const neg = (pt) => (pt && typeof pt === 'object' ? { ...pt, x: -(Number(pt.x) || 0) } : pt);
+  const players = (raw.players || []).map((p) => ({
+    ...p,
+    pos: p.pos ? { x: -(Number(p.pos.x) || 0), y: Number(p.pos.y) || 0 } : p.pos,
+    path: Array.isArray(p.path) ? p.path.map(neg) : p.path || null,
+    motion: Array.isArray(p.motion) ? p.motion.map(neg) : p.motion || null,
+  }));
+  const ball = raw.ball
+    ? {
+        ...raw.ball,
+        anchor: raw.ball.anchor ? { x: -(Number(raw.ball.anchor.x) || 0), y: Number(raw.ball.anchor.y) || 0 } : raw.ball.anchor || null,
+        path: Array.isArray(raw.ball.path) ? raw.ball.path.map(neg) : raw.ball.path || [],
+        passes: Array.isArray(raw.ball.passes)
+          ? raw.ball.passes.map((pp) => ({
+              ...pp,
+              ...(pp.fromPoint ? { fromPoint: { x: -(Number(pp.fromPoint.x) || 0), y: Number(pp.fromPoint.y) || 0 } } : {}),
+            }))
+          : raw.ball.passes || [],
+      }
+    : raw.ball;
+  return { ...raw, players, ball };
+}
+
 /**
  * Abre la vista 3D Pro. Devuelve null si WebGL o el modelo no están disponibles
  * (la app abrirá entonces el visor clásico Canvas 2D).
  */
 export async function openView3DPro(opts = {}) {
   if (typeof document === 'undefined' || !document.body) return null;
-  const play = opts.play;
+  const play = mirrorPlayX(opts.play);
   if (!play) return null;
   if (!webglSupported()) return null;
   if (currentPro) {
@@ -555,7 +585,14 @@ export async function openView3DPro(opts = {}) {
     }
   }
 
-  const sampler = createSampler(play, { qbReads: opts.qbReads === true, level: opts.level || 'rec' });
+  const sampler = createSampler(play, { qbReads: opts.qbReads !== false, level: opts.level || 'rec' });
+  // Trayectorias de motion (previas al snap): se animan en la previa de 0,8 s.
+  const motionPaths = new Map();
+  for (const p of play.players || []) {
+    if (!p || !p.id) continue;
+    const g = motionGeometry(p);
+    if (g && g.total > 0.08) motionPaths.set(p.id, g);
+  }
   const duration = sampler.duration;
   const PRE_SNAP = 0.8; // pausa previa al snap (postura de espera, clip Standing)
   const totalDur = PRE_SNAP + duration;
@@ -925,11 +962,14 @@ export async function openView3DPro(opts = {}) {
       }
       const color = rc || (p.team === 'defense' ? theme.defRoute : theme.route) || '#ffffff';
       if (Array.isArray(p.motion) && p.motion.length) {
-        out.push({ color, dashed: true, pts: [p.pos, ...p.motion].map((q) => ({ x: q.x, z: q.y })) });
+        // mismo trazo (con curvas suaves) que el diagrama 2D
+        const mp = smoothChain(p.pos, p.motion).map((q) => ({ x: q.x, z: q.y }));
+        out.push({ color, dashed: true, pts: mp });
       }
       if (Array.isArray(p.path) && p.path.length) {
         const ini = startPos(p);
-        out.push({ color, dashed: false, pts: [{ x: ini.x, z: ini.y }, ...p.path.map((q) => ({ x: q.x, z: q.y }))] });
+        const rp = smoothChain(ini, p.path).map((q) => ({ x: q.x, z: q.y }));
+        out.push({ color, dashed: false, pts: rp });
       }
     }
     return out;
@@ -1535,7 +1575,31 @@ export async function openView3DPro(opts = {}) {
       // Antes del snap todos miran a la línea: la ofensiva al fondo (+z), la
       // defensa hacia la ofensiva (-z). Así el QB espera de cara al campo,
       // pegado al center, y al snap gira suavemente hacia su ruta.
-      const rawH = preSnap ? (pl.player.team === 'defense' ? Math.PI : 0) : s.heading;
+      // --- motion previo al snap: en la previa el jugador se desplaza por su
+      // trayectoria de motion hasta el inicio de su ruta (el reloj aún no corre).
+      const mg = preSnap ? motionPaths.get(pl.player.id) || null : null;
+      let posX = s.x;
+      let posZ = s.z;
+      let motionDir = null;
+      let motionSpeed = 0;
+      if (mg) {
+        const u = clamp(rawT / PRE_SNAP, 0, 1);
+        const ue = u * u * (3 - 2 * u);
+        const d = ue * mg.total;
+        const pt = geometryAt(mg, d);
+        posX = pt.x;
+        posZ = pt.y;
+        motionSpeed = mg.total / Math.max(0.25, PRE_SNAP);
+        const a = geometryAt(mg, Math.max(0, d - 0.3));
+        const b = geometryAt(mg, Math.min(mg.total, d + 0.3));
+        if (Math.hypot(b.x - a.x, b.y - a.y) > 0.02) motionDir = Math.atan2(b.x - a.x, b.y - a.y);
+      }
+      const hasMotion = motionPaths.has(pl.player.id);
+      // rumbo suavizado: al cambiar de dirección el muñeco gira progresivamente.
+      // Antes del snap todos miran a la línea: la ofensiva al fondo (+z), la
+      // defensa hacia la ofensiva (-z). Así el QB espera de cara al campo,
+      // pegado al center, y al snap gira suavemente hacia su ruta.
+      const rawH = motionDir != null ? motionDir : preSnap ? (pl.player.team === 'defense' ? Math.PI : 0) : s.heading;
       if (pl.hSm == null || Math.abs(time - (pl.lastWT ?? 0)) > 0.3) pl.hSm = rawH;
       else {
         let dh = rawH - pl.hSm;
@@ -1545,19 +1609,20 @@ export async function openView3DPro(opts = {}) {
       }
       pl.lastWT = time;
       const hDir = pl.hSm;
-      plw.position.set(s.x, 0, s.z);
+      plw.position.set(posX, 0, posZ);
       plw.rotation.y = hDir;
       plw.scale.setScalar(pl.pal.size);
-      if (pl.blob) pl.blob.position.set(s.x, 0.013 + pl.blobOff, s.z);
+      if (pl.blob) pl.blob.position.set(posX, 0.013 + pl.blobOff, posZ);
       // animación según velocidad
-      const sp = s.speed;
+      const sp = mg ? motionSpeed : s.speed;
       const idleW = clamp(1 - sp / 1.4, 0, 1);
       const runW = clamp((sp - 2.2) / 2.6, 0, 1);
       const walkW = Math.max(0, 1 - idleW - runW);
       const { actions, mixer: mx } = pl;
       // --- clip de espera (pre-snap): postura Standing; se funde con la carrera
-      // en los primeros 0,24 s tras el snap ---
-      const standW = preSnap ? 1 : clamp(1 - time / 0.24, 0, 1);
+      // en los primeros 0,24 s tras el snap. Los que llevan motion ya vienen
+      // corriendo de la previa: enlazan directo con su ruta. ---
+      const standW = preSnap ? (mg ? 0 : 1) : clamp(1 - time / 0.24, 0, 1) * (hasMotion ? 0 : 1);
       if (actions.stand) {
         actions.stand.setEffectiveWeight(standW);
         actions.stand.time = rawT % actions.stand.getClip().duration;
@@ -1609,7 +1674,7 @@ export async function openView3DPro(opts = {}) {
         pl.numVis = true;
       }
       if (pl.label) {
-        pl.label.position.set(s.x, 2.52, s.z);
+        pl.label.position.set(posX, 2.52, posZ);
         pl.label.visible = sceneState.options.labels;
       }
     }
@@ -2264,6 +2329,12 @@ export async function openView3DPro(opts = {}) {
         if (loop) {
           t = 0;
           lastBlurT = -1;
+          // estados de pose/cabeceo a cero para que la previa empiece limpia
+          for (const pl of players) {
+            pl.hSm = null;
+            pl.lastWT = -9;
+            pl.prevT = null;
+          }
           // al reiniciar el bucle la cámara vuelve de golpe al plano inicial
           if (!sceneState.multi && sceneState.presetId && sceneState.presetId !== 'auto') sceneState.cutTo(sceneState.presetId);
         } else {

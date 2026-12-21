@@ -552,6 +552,7 @@ function showSimBanner(result) {
   const res = result.outcome || {};
   const map = {
     touchdown: { label: 'TOUCHDOWN', cls: 'good' },
+    run: { label: 'CARRERA', cls: 'good' },
     catch: { label: 'COMPLETADO', cls: 'good' },
     covered: { label: 'CUBIERTO', cls: 'warn' },
     incomplete: { label: 'INCOMPLETO', cls: 'warn' },
@@ -588,6 +589,10 @@ async function openView3DNow() {
   const opts = {
     play,
     appearance: store.getAppearance(),
+    // Mismas lecturas y nivel que el modo Simular: el 3D tiene que contar lo
+    // mismo que la simulación (antes el visor ignoraba el ajuste «QB decide»).
+    qbReads: store.state.ui.qbReads !== false,
+    level: store.state.ui.simLevel || 'rec',
     pauseMain: () => {
       try {
         playback.pause();
