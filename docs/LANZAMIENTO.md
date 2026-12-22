@@ -20,7 +20,7 @@ Estado a 22 de diciembre de 2026. El detalle técnico está en `DEPLOY.md`.
 
 | Tema | Qué falta | Cómo seguirlo |
 |---|---|---|
-| Correo | Clave real de Brevo o Resend y remitente verificado | Ver «Correo transaccional» en `DEPLOY.md`. Con `EMAIL_PROVIDER=brevo`, `EMAIL_FROM=FlagPlays <kaesar10@gmail.com>`, `EMAIL_REPLY_TO=kaesar10@gmail.com` y `BREVO_API_KEY=…` en Render. Resend: `RESEND_API_KEY` y un remitente de un dominio verificado. |
+| Correo | **Configurado**: Resend + `FlagPlays <hola@vitrinahoy.es>`, reply-to `kaesar10@gmail.com`; correo real de prueba `delivered` | Es el dominio verificado que ya tenías en Resend. Cuando compres un dominio propio de FlagPlays, verifícalo en Resend y cambia `EMAIL_FROM`. |
 | Analítica | `GA_MEASUREMENT_ID` de GA4 | Poner la variable en Render. Sin ella el aviso no aparece y no se mide nada. |
 | Fiscalidad | Decisión IVA incluido y alta en Stripe Tax | Preguntar al asesor: ¿29 € IVA incluido? ¿Registro en España/OSS? Después crear precio `tax_behavior=inclusive` si procede, configurar registros y activar banderas. |
 | Dominio | Comprar dominio y verificar remitente | `flagplays.es` / `flagplays.app` son candidatos a comprobar. Lista de cambios en `DEPLOY.md` → Dominio propio. |
@@ -30,14 +30,13 @@ Estado a 22 de diciembre de 2026. El detalle técnico está en `DEPLOY.md`.
 
 ## Orden recomendado
 
-1. Configurar Brevo/Resend y mandar un correo real de prueba.
-2. Configurar `GA_MEASUREMENT_ID` y aceptar/rechazar en una ventana limpia para comprobar que GA
-   solo se carga al aceptar.
-3. Resolver IVA/factura con el asesor. Si procede, preparar precio inclusivo y probar con Stripe
+1. Configurar `GA_MEASUREMENT_ID` si decides activar analítica y aceptar/rechazar en una ventana
+   limpia para comprobar que GA solo se carga al aceptar.
+2. Resolver IVA/factura con el asesor. Si procede, preparar precio inclusivo y probar con Stripe
    test antes de activar en live.
-4. Comprar dominio, verificar remitente y actualizar URLs/Stripe/webhook.
-5. Hacer una compra real de 29 €, comprobar correo y descargas, y devolver el pago.
-6. Publicar en Play Store con los gráficos nuevos y empezar a enseñar la demo en clubes y redes.
+3. Comprar dominio, verificar remitente y actualizar URLs/Stripe/webhook.
+4. Hacer una compra real de 29 €, comprobar correo y descargas, y devolver el pago.
+5. Publicar en Play Store con los gráficos nuevos y empezar a enseñar la demo en clubes y redes.
 
 ## Comandos útiles
 

@@ -164,6 +164,14 @@ El código soporta **Brevo** y **Resend** por HTTP, sin dependencias. Variables:
 | `EMAIL_REPLY_TO` | Dirección de respuesta; por defecto la del remitente (recomendado `kaesar10@gmail.com`) |
 | `BREVO_API_KEY` / `RESEND_API_KEY` | Clave del proveedor elegido (solo una) |
 
+**Configurado en Render el 22/12/2026:** `EMAIL_PROVIDER=resend`,
+`EMAIL_FROM=FlagPlays <hola@vitrinahoy.es>`, `EMAIL_REPLY_TO=kaesar10@gmail.com` y
+`RESEND_API_KEY` (secreta, guardada solo en el entorno de Render y en `.env` local).
+`vitrinahoy.es` es el dominio verificado disponible en Resend; se usa como remitente temporal
+hasta tener un dominio propio de FlagPlays. Se envió un correo de prueba real a Gmail y Resend lo
+marcó como `delivered`. El aviso de correo de la FAQ solo se muestra cuando `/api/config` confirma
+que el correo está configurado.
+
 El webhook manda el correo cuando el pago está `paid`; si el proveedor falla responde 500 para que
 Stripe reintente. La marca `metadata.email_compra` en la Checkout Session evita duplicados.
 La página de gracias también lanza el envío en segundo plano si el webhook no ha llegado.
@@ -230,8 +238,8 @@ Al elegir dominio:
 
 ## Pendientes que requieren tu cuenta o decisión
 
-- Poner las variables de correo reales y probar un envío (el buzón de prueba puede ser tu Gmail).
-  Hasta entonces el webhook no envía correos y `/api/recuperar` responde 503.
+- Cambiar el remitente temporal `hola@vitrinahoy.es` por uno del dominio propio cuando exista
+  (Resend debe tenerlo verificado). El envío real ya está configurado y probado con Gmail.
 - Poner `GA_MEASUREMENT_ID` de GA4 si quieres activar ya la analítica.
 - Decidir IVA/factura con el asesor y configurar Stripe Tax; después activar las banderas.
 - Comprar dominio y verificar remitente/dominio.
