@@ -10,7 +10,7 @@
 
 import { LEGAL_DOCS_EN, LEGAL_UPDATED_EN } from './legal-texts-en.js';
 
-export const LEGAL_UPDATED = '16 de diciembre de 2026';
+export const LEGAL_UPDATED = '22 de diciembre de 2026';
 
 /** Datos públicos del titular que aparecen en el aviso legal y en la política de privacidad. */
 export const LEGAL_TITULAR = {
@@ -47,28 +47,30 @@ export const LEGAL_DOCS = [
       { t: 'h', text: '2. La aplicación: tus jugadas se quedan en tu dispositivo' },
       {
         t: 'p',
-        text: 'La aplicación no crea cuentas ni requiere registro. Las jugadas, formaciones, rutas, árboles, carpetas y preferencias se guardan solo en tu dispositivo. No hay analítica, publicidad ni identificadores de seguimiento, y no se envía tu contenido a servidores nuestros ni de terceros. La versión de Android no solicita acceso a Internet y la de escritorio bloquea el tráfico de red por diseño.',
+        text: 'La aplicación no crea cuentas ni requiere registro. Las jugadas, formaciones, rutas, árboles, carpetas y preferencias se guardan solo en tu dispositivo. La aplicación no incorpora analítica, publicidad ni identificadores de seguimiento, y no se envía tu contenido a servidores nuestros ni de terceros. La versión de Android no solicita acceso a Internet y la de escritorio bloquea el tráfico de red por diseño.',
       },
       { t: 'h', text: '3. La web de venta: qué datos tratamos' },
       {
         t: 'p',
-        text: 'Cuando compras una licencia en ' + T.web + ' tratamos la dirección de correo electrónico asociada al pago, el identificador de la sesión de Stripe, el importe, la moneda, el estado y la fecha del pago, y los datos técnicos necesarios para servir la web (como la dirección IP o los datos de la petición en los registros del servidor). No recibimos ni almacenamos el número completo de tu tarjeta ni tus credenciales bancarias: esos datos se introducen en Stripe. Si aceptas el suministro inmediato, dejamos constancia de esa aceptación y de su fecha en la sesión de pago.',
+        text: 'Cuando compras una licencia en ' + T.web + ' tratamos la dirección de correo electrónico asociada al pago, el identificador de la sesión de Stripe, el importe, la moneda, el estado y la fecha del pago, y los datos técnicos necesarios para servir la web (como la dirección IP o los datos de la petición en los registros del servidor). Podemos usar ese correo para enviarte la confirmación de compra y el enlace a las descargas, y para poder recuperar tu acceso si lo pierdes. No recibimos ni almacenamos el número completo de tu tarjeta ni tus credenciales bancarias: esos datos se introducen en Stripe. Si aceptas el suministro inmediato, dejamos constancia de esa aceptación y de su fecha en la sesión de pago.',
       },
       { t: 'h', text: '4. Para qué y con qué base jurídica' },
       {
         t: 'ul',
         items: [
           'Gestionar la compra, verificar el pago y darte acceso a las descargas: ejecución del contrato (art. 6.1.b RGPD).',
+          'Enviar la confirmación de compra y el enlace de descarga, y permitir la recuperación del acceso: ejecución del contrato (art. 6.1.b RGPD).',
           'Atender incidencias, devoluciones y solicitudes de derechos: ejecución del contrato y cumplimiento de obligaciones legales (art. 6.1.b y 6.1.c RGPD).',
           'Conservar facturas y registros de la transacción: obligaciones legales contables y fiscales (art. 6.1.c RGPD).',
           'Mantener la seguridad de la web y prevenir el fraude: interés legítimo (art. 6.1.f RGPD).',
+          'Medir el uso de la web con Google Analytics 4: consentimiento (art. 6.1.a RGPD), que puedes retirar en cualquier momento desde «Preferencias de cookies».',
           'No hacemos marketing ni elaboramos perfiles con tus datos.',
         ],
       },
       { t: 'h', text: '5. Proveedores y destinatarios' },
       {
         t: 'p',
-        text: 'Usamos Stripe Payments Europe, Ltd. para procesar el pago y Render Services, Inc. como proveedor de alojamiento. Ambos tratan los datos por cuenta nuestra como encargados, salvo los tratamientos que realicen por obligaciones propias. También podemos comunicar datos a administraciones públicas, juzgados o fuerzas de seguridad cuando exista una obligación legal. Alguno de estos proveedores puede tratar datos fuera del Espacio Económico Europeo con garantías como las cláusulas contractuales tipo de la Comisión Europea o un marco de protección equivalente.',
+        text: 'Usamos Stripe Payments Europe, Ltd. para procesar el pago y Render Services, Inc. como proveedor de alojamiento. Ambos tratan los datos por cuenta nuestra como encargados, salvo los tratamientos que realicen por obligaciones propias. Para el correo de compra podemos usar Brevo (Sendinblue GmbH, Alemania) o Resend (Plus Five Five, Inc., Estados Unidos) como encargados del envío. Si aceptas la analítica, Google Ireland Limited trata los datos de uso de la web como encargado. También podemos comunicar datos a administraciones públicas, juzgados o fuerzas de seguridad cuando exista una obligación legal. Alguno de estos proveedores puede tratar datos fuera del Espacio Económico Europeo con garantías como las cláusulas contractuales tipo de la Comisión Europea o un marco de protección equivalente.',
       },
       { t: 'h', text: '6. Cuánto tiempo los conservamos' },
       {
@@ -88,7 +90,7 @@ export const LEGAL_DOCS = [
       { t: 'h', text: '9. Cookies' },
       {
         t: 'p',
-        text: 'Esta web no utiliza cookies propias de analítica, publicidad o seguimiento. El proceso de pago se completa en el dominio de Stripe, que puede utilizar cookies técnicas o antifraude propias conforme a su política de privacidad. La aplicación que se instala no usa cookies.',
+        text: 'La web usa almacenamiento técnico propio para recordar tus preferencias de privacidad e interfaz, que no sirve para identificarte. Si aceptas el aviso de cookies, cargamos Google Analytics 4 para medir visitas y el uso de botones; si lo rechazas, no se carga ninguna herramienta de analítica. Puedes cambiar tu elección en cualquier momento desde «Preferencias de cookies» en el pie de la web. El proceso de pago se completa en el dominio de Stripe, que puede utilizar cookies técnicas o antifraude propias conforme a su política de privacidad. La aplicación que se instala no usa cookies ni analítica.',
       },
     ],
   },
@@ -123,7 +125,7 @@ export const LEGAL_DOCS = [
         items: [
           'La licencia de FlagPlays cuesta 29,00 euros, en un único pago y sin suscripción. El importe total y los impuestos aplicables, si los hubiera, se muestran antes de confirmar el pago.',
           'El pago se tramita en la pasarela Stripe. Al confirmar, aceptas también las condiciones que Stripe muestra en el proceso de pago.',
-          'La compra queda formalizada cuando Stripe confirma el pago. Después te llevamos a la página desde la que puedes descargar las versiones para Windows y Android y la carpeta portable.',
+          'La compra queda formalizada cuando Stripe confirma el pago. Después te llevamos a la página desde la que puedes descargar las versiones para Windows y Android y la carpeta portable. También podemos enviar el enlace de descargas al correo con el que pagaste y puedes recuperarlo desde la web indicando ese correo.',
           'La licencia no se renueva automáticamente ni genera cargos periódicos.',
         ],
       },

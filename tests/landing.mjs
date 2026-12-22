@@ -94,5 +94,20 @@ ok(/class="progreso"/.test(html) && /actualizarScrollUI/.test(js), 'barra de pro
 ok(/<a class="logo" href="index\.html"/.test(gracias), 'logo de gracias enlaza a la landing');
 ok(/class="footer-top"/.test(gracias) && /class="footer-legal"/.test(gracias), 'pie de gracias actualizado');
 ok(!/href="[^"]*dist\//.test(gracias) && /data-descarga="windows"/.test(gracias), 'gracias no expone los binarios por enlace directo');
+ok(/emailConfigurado/.test(gracias) && /recuperar\.html/.test(gracias), 'gracias menciona el correo condicionalmente y enlaza la recuperación');
+ok(/recuperar el acceso desde la web/.test(html) && /recuperar\.html/.test(html), 'la FAQ explica la recuperación por correo');
+ok(/<span data-si-correo hidden>/.test(html), 'el texto de correo de la FAQ está oculto hasta que el servidor lo activa');
+
+// Analítica: sin ID no hay nada; con consentimiento se carga GA desde analitica.js.
+const analitica = leer('landing/analitica.js');
+const recuperar = leer('landing/recuperar.html');
+ok(/id="aviso-cookies"[^>]+role="dialog"[^>]+hidden/.test(html) && /data-cookies="rechazar"/.test(html) && /data-cookies="aceptar"/.test(html), 'aviso de cookies con aceptar y rechazar');
+ok(/id="abrir-cookies"[^>]+hidden/.test(html) && /<script src="analitica\.js" defer><\/script>/.test(html), 'preferencias de cookies reabribles y script de analítica externo');
+ok(!/googletagmanager\.com|gtag\(/i.test(html) && !/<script[^>]+src="https?:/i.test(html), 'la landing no carga rastreadores de terceros en el HTML');
+ok(/googletagmanager\.com\/gtag\/js/.test(analitica) && /preferencia === 'aceptar'/.test(analitica) && /navigator\.globalPrivacyControl/.test(analitica) && /navigator\.doNotTrack/.test(analitica), 'analitica.js solo carga GA tras aceptar y respeta GPC/DNT');
+ok(/data-si-correo/.test(analitica) && /emailConfigurado/.test(analitica), 'la FAQ muestra el texto de correo solo si el servidor lo confirma');
+ok(/localStorage\.getItem/.test(analitica) && /cargarGtag\(\)/.test(analitica) && /window\.location\.reload\(\)/.test(analitica), 'la decisión se recuerda y se puede retirar');
+ok(/id="form-recuperar"/.test(recuperar) && /\/api\/recuperar/.test(recuperar) && /noindex/.test(recuperar), 'página de recuperación con formulario y noindex');
+ok(/\.cookies\s*\{/.test(css) && /\.cookies\[hidden\]/.test(css) && /\.footer-cookies/.test(css), 'estilos del aviso y del enlace de cookies');
 
 console.log(`OK: ${n} comprobaciones de la landing (tests/landing.mjs).`);

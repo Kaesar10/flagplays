@@ -32,6 +32,7 @@ import { appendFile, readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { correoConfigurado, emailValido, enviarCorreoCompra } from './server-lib/correo.mjs';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 
@@ -146,6 +147,22 @@ async function createCheckoutSession({ priceId, baseUrl }) {
     'custom_text[submit][message]',
     'Al pagar aceptas las condiciones de compra y solicitas el suministro inmediato de FlagPlays. Una vez iniciada la descarga, pierdes el derecho de desistimiento de 14 días naturales.'
   );
+  // Configuración fiscal opcional. NO se activa por defecto: primero hay que decidir con el
+  // asesor si el precio incluye IVA, darse de alta en Stripe Tax y probar en modo test.
+  // CHECKOUT_AUTOMATIC_TAX=1 añade IVA según las direcciones y recoge NIF/dirección de facturación.
+  // CHECKOUT_INVOICE=1 pide a Stripe que genere una factura por cada pago.
+  if (process.env.CHECKOUT_AUTOMATIC_TAX === '1') {
+    params.set('automatic_tax[enabled]', 'true');
+    params.set('billing_address_collection', 'required');
+    params.set('tax_id_collection[enabled]', 'true');
+    params.set('customer_creation', 'always');
+  }
+  if (process.env.CHECKOUT_INVOICE === '1') {
+    params.set('invoice_creation[enabled]', 'true');
+    params.set('invoice_creation[invoice_data][description]', 'Licencia FlagPlays');
+    params.set('invoice_creation[invoice_data][footer]', 'Gracias por tu compra. Para descargar la app abre el enlace de tu correo de compra.');
+    params.set('invoice_creation[invoice_data][metadata][producto]', 'flagplays');
+  }
 
   const response = await fetch(STRIPE_API + '/checkout/sessions', {
     method: 'POST',
@@ -218,6 +235,19 @@ const ENTREGAS = {
 const SESION_ID_RE = /^cs_(live|test)_[A-Za-z0-9]{10,}$/;
 const verificadas = new Map(); // sesión -> { ok, hasta }
 const VERIFICACION_MS = 5 * 60 * 1000;
+const emailsEnviadas = new Set(); // caché del proceso; la definitiva es metadata.email_compra en Stripe
+const emailsEnCurso = new Map();
+const intentosRecuperar = new Map();
+
+function crearDescargas(sessionId) {
+  const descargas = {};
+  for (const archivo of Object.keys(ENTREGAS)) {
+    const firma = firmaDescarga(sessionId, archivo);
+    const qs = new URLSearchParams({ sesion: sessionId, archivo, firma });
+    descargas[archivo] = '/api/descarga?' + qs.toString();
+  }
+  return descargas;
+}
 
 async function getCheckoutSession(sessionId) {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -266,6 +296,86 @@ function firmaValida(recibida, sessionId, archivo) {
   return dada.length === esperada.length && timingSafeEqual(dada, esperada);
 }
 
+async function marcarEmailEnviado(sessionId, resultado) {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) return false;
+  const params = new URLSearchParams();
+  params.set('metadata[email_compra]', 'enviado');
+  params.set('metadata[email_compra_en]', new Date().toISOString());
+  params.set('metadata[email_compra_proveedor]', resultado.provider || 'desconocido');
+  if (resultado.id) params.set('metadata[email_compra_id]', String(resultado.id).slice(0, 120));
+  try {
+    const r = await fetch(STRIPE_API + '/checkout/sessions/' + encodeURIComponent(sessionId), {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + key,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: params.toString(),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!r.ok) {
+      console.error(`[email] no se pudo guardar email_compra en Stripe para ${sessionId}: HTTP ${r.status}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error(`[email] no se pudo guardar email_compra en Stripe para ${sessionId}: ${err.message}`);
+    return false;
+  }
+}
+
+// Envía el correo de una compra pagada. Idempotente:
+// - metadata.email_compra en Stripe sobrevive a reinicios;
+// - emailsEnviadas / emailsEnCurso evitan repetir en el mismo proceso;
+// - Resend recibe además una Idempotency-Key estable.
+async function procesarEmailCompra(session, source = 'webhook', { forzar = false } = {}) {
+  const id = session && session.id;
+  if (!id || !SESION_ID_RE.test(id)) return { estado: 'sesion-invalida' };
+  if (!sesionPagada(session)) return { estado: 'no-pagada' };
+  if (
+    !forzar &&
+    (emailsEnviadas.has(id) || (session.metadata && session.metadata.email_compra === 'enviado'))
+  ) {
+    console.log(`[email] compra ${id}: ya enviado; no se repite (${source}).`);
+    return { estado: 'ya-enviado' };
+  }
+  if (emailsEnCurso.has(id)) return await emailsEnCurso.get(id);
+
+  const trabajo = (async () => {
+    if (!correoConfigurado()) {
+      console.warn(`[email] compra ${id}: correo sin configurar; no se envía (${source}).`);
+      return { estado: 'sin-configurar' };
+    }
+    const resultado = await enviarCorreoCompra({
+      session,
+      descargas: crearDescargas(id),
+      baseUrl: baseUrlActual(),
+      idempotencyKey: forzar
+        ? `flagplays-compra-${id}-reenvio-${Date.now()}`
+        : `flagplays-compra-${id}`,
+    });
+    emailsEnviadas.add(id);
+    await marcarEmailEnviado(id, resultado);
+    console.log(`[email] compra ${id}: correo enviado vía ${resultado.provider} (${source}).`);
+    return { estado: 'enviado', ...resultado };
+  })();
+
+  emailsEnCurso.set(id, trabajo);
+  try {
+    return await trabajo;
+  } finally {
+    emailsEnCurso.delete(id);
+  }
+}
+
+function iniciarEmailCompra(session, source) {
+  if (!correoConfigurado()) return;
+  procesarEmailCompra(session, source).catch((err) => {
+    console.error(`[email] compra ${session && session.id}: fallo al enviar (${source}): ${err.message}`);
+  });
+}
+
 async function handleEstadoCompra(req, res, url) {
   if (req.method !== 'GET') {
     return sendJson(res, 405, { error: 'Método no permitido: usa GET.' });
@@ -300,13 +410,17 @@ async function handleEstadoCompra(req, res, url) {
   }
   verificadas.set(sessionId, { session, hasta: Date.now() + VERIFICACION_MS });
 
-  const descargas = {};
-  for (const archivo of Object.keys(ENTREGAS)) {
-    const firma = firmaDescarga(sessionId, archivo);
-    const qs = new URLSearchParams({ sesion: sessionId, archivo, firma });
-    descargas[archivo] = '/api/descarga?' + qs.toString();
-  }
-  return sendJson(res, 200, { pagado: true, descargas });
+  const descargas = crearDescargas(sessionId);
+  // Red de seguridad: si el webhook aún no ha pasado (o falló el envío), la propia visita a
+  // la página de gracias reintenta el correo en segundo plano. La marca en metadata evita
+  // duplicados y emailsEnCurso evita carreras dentro del mismo proceso.
+  iniciarEmailCompra(session, 'gracias');
+  return sendJson(res, 200, {
+    pagado: true,
+    descargas,
+    emailConfigurado: correoConfigurado(),
+    emailEnviado: Boolean(session.metadata && session.metadata.email_compra === 'enviado'),
+  });
 }
 
 async function handleDescarga(req, res, url) {
@@ -390,6 +504,95 @@ async function handleCheckout(req, res) {
   }
 }
 
+function permitirRecuperacion(clave) {
+  const ahora = Date.now();
+  const ventana = 15 * 60 * 1000;
+  const recientes = (intentosRecuperar.get(clave) || []).filter((t) => ahora - t < ventana);
+  if (recientes.length >= 4) {
+    intentosRecuperar.set(clave, recientes);
+    return false;
+  }
+  recientes.push(ahora);
+  intentosRecuperar.set(clave, recientes);
+  if (intentosRecuperar.size > 5000) {
+    for (const [k, v] of intentosRecuperar) {
+      if (!v.some((t) => ahora - t < ventana)) intentosRecuperar.delete(k);
+    }
+  }
+  return true;
+}
+
+// Recuperación de acceso: el comprador escribe el correo con el que pagó y le reenviamos el
+// último enlace de descarga de una compra FlagPlays pagada. La respuesta es siempre genérica
+// para no revelar qué correos han comprado. Los pedidos viven en Stripe (fuente persistente).
+async function handleRecuperar(req, res) {
+  if (req.method !== 'POST') return sendJson(res, 405, { error: 'Método no permitido: usa POST.' });
+  let body;
+  try {
+    body = await readJson(req);
+  } catch (err) {
+    return sendJson(res, 400, { error: err.message });
+  }
+  const email = String((body && body.email) || '').trim().toLowerCase();
+  if (!emailValido(email)) {
+    return sendJson(res, 400, { error: 'Escribe un correo electrónico válido.' });
+  }
+  if (!correoConfigurado()) {
+    return sendJson(res, 503, {
+      error: 'La recuperación automática por correo no está disponible ahora mismo. Escríbenos a kaesar10@gmail.com.',
+    });
+  }
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const ip = forwarded || (req.socket && req.socket.remoteAddress) || 'desconocida';
+  if (!permitirRecuperacion(ip + '|' + email)) {
+    return sendJson(res, 429, { error: 'Demasiados intentos. Espera unos minutos antes de volver a intentarlo.' });
+  }
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) return sendJson(res, 503, { error: 'No se puede consultar la compra ahora mismo.' });
+  try {
+    const qs = new URLSearchParams({
+      'customer_details[email]': email,
+      status: 'complete',
+      limit: '30',
+    });
+    const respuesta = await fetch(STRIPE_API + '/checkout/sessions?' + qs.toString(), {
+      headers: { Authorization: 'Bearer ' + key },
+      signal: AbortSignal.timeout(12000),
+    });
+    const datos = await respuesta.json().catch(() => null);
+    if (!respuesta.ok || !datos) throw new Error('Stripe respondió ' + respuesta.status);
+    const compras = (datos.data || [])
+      .filter(
+        (s) =>
+          s &&
+          sesionPagada(s) &&
+          String((s.customer_details && s.customer_details.email) || s.customer_email || '')
+            .trim()
+            .toLowerCase() === email
+      )
+      .sort((a, b) => (b.created || 0) - (a.created || 0));
+    if (compras[0]) {
+      try {
+        await procesarEmailCompra(compras[0], 'recuperar', { forzar: true });
+      } catch (err) {
+        console.error(`[recuperar] fallo al reenviar el correo de ${compras[0].id}: ${err.message}`);
+        return sendJson(res, 502, {
+          error: 'No se pudo reenviar el correo ahora mismo. Inténtalo de nuevo dentro de un rato.',
+        });
+      }
+    } else {
+      console.log('[recuperar] solicitud sin compras pagadas asociadas.');
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      mensaje: 'Si ese correo corresponde a una compra pagada, te hemos reenviado el acceso.',
+    });
+  } catch (err) {
+    console.error('[recuperar] error: ' + err.message);
+    return sendJson(res, 502, { error: 'No se pudo consultar la compra ahora mismo. Inténtalo de nuevo en un minuto.' });
+  }
+}
+
 // Registra un pago en consola y lo añade a pagos.log (una línea por pago, separada por tabuladores).
 async function registrarPago(session, email) {
   const importe = session.amount_total ?? 'n/d';
@@ -399,6 +602,7 @@ async function registrarPago(session, email) {
     `[stripe] PAGO sesión=${session.id || 'n/d'} email=${email} importe=${importe} ${moneda} estado=${estado}`
   );
   const linea = [new Date().toISOString(), session.id || 'n/d', email, importe, moneda, estado].join('\t') + '\n';
+  if (process.env.PAGOS_LOG === '0') return;
   try {
     const ruta = join(ROOT, 'pagos.log');
     let existe = true;
@@ -456,12 +660,103 @@ async function handleWebhook(req, res) {
     const session = (event.data && event.data.object) || {};
     const email =
       (session.customer_details && session.customer_details.email) || session.customer_email || 'n/d';
-    await registrarPago(session, email);
+    if (!session.metadata || session.metadata.producto !== 'flagplays') {
+      console.log('[stripe] checkout completado de otro producto: se ignora.');
+    } else {
+      await registrarPago(session, email);
+      if (session.payment_status === 'paid') {
+        try {
+          await procesarEmailCompra(session, 'webhook');
+        } catch (err) {
+          // Devolver 5xx hace que Stripe reintente el webhook. No marcamos email_compra hasta
+          // que el proveedor confirme, así que el reintento (o la página de gracias) lo reenvía.
+          console.error(`[email] no se pudo enviar el correo de ${session.id}: ${err.message}`);
+          return sendJson(res, 500, {
+            error: 'No se pudo completar el envío del correo de compra. Se reintentará.',
+          });
+        }
+      } else {
+        console.log(`[stripe] pago pendiente de confirmación para ${session.id}; no se envía correo todavía.`);
+      }
+    }
   } else {
     console.log('[stripe] evento recibido: ' + ((event && event.type) || 'desconocido'));
   }
 
   return sendJson(res, 200, { received: true });
+}
+
+function handleSeo(req, res, pathname) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return sendJson(res, 405, { error: 'Método no permitido: usa GET.' });
+  }
+  const base = baseUrlActual();
+  let body;
+  let tipo;
+  if (pathname === '/robots.txt') {
+    tipo = 'text/plain; charset=utf-8';
+    body = [
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /api/',
+      'Disallow: /landing/gracias.html',
+      'Disallow: /landing/recuperar.html',
+      'Sitemap: ' + base + '/sitemap.xml',
+      '',
+    ].join('\n');
+  } else {
+    tipo = 'application/xml; charset=utf-8';
+    const rutas = [
+      '/',
+      '/docs/terminos.html',
+      '/docs/privacidad.html',
+      '/docs/aviso-legal.html',
+      '/docs/licencia.html',
+    ];
+    const esc = (v) => v.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    body =
+      '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+      rutas.map((r) => `  <url><loc>${esc(base + r)}</loc></url>`).join('\n') +
+      '\n</urlset>\n';
+  }
+  res.writeHead(200, {
+    'Content-Type': tipo,
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-cache',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
+function handleSalud(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return sendJson(res, 405, { error: 'Método no permitido: usa GET.' });
+  }
+  const email = correoConfigurado();
+  return sendJson(res, 200, {
+    ok: true,
+    servicio: 'flagplays',
+    version: '1.1.0',
+    ahora: new Date().toISOString(),
+    uptime_s: Math.round(process.uptime()),
+    config: {
+      stripe: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_ID),
+      webhook: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
+      email,
+    },
+  });
+}
+
+function handleConfigPublica(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return sendJson(res, 405, { error: 'Método no permitido: usa GET.' });
+  }
+  const ga = String(process.env.GA_MEASUREMENT_ID || '').trim();
+  return sendJson(res, 200, {
+    gaMeasurementId: /^G-[A-Z0-9]{4,}$/i.test(ga) ? ga : '',
+    emailConfigurado: correoConfigurado(),
+  });
 }
 
 // ---------- servidor ----------
@@ -473,6 +768,18 @@ const server = createServer(async (req, res) => {
 
     if (pathname === '/api/checkout') {
       await handleCheckout(req, res);
+      return;
+    }
+    if (pathname === '/api/recuperar') {
+      await handleRecuperar(req, res);
+      return;
+    }
+    if (pathname === '/api/health') {
+      handleSalud(req, res);
+      return;
+    }
+    if (pathname === '/api/config') {
+      handleConfigPublica(req, res);
       return;
     }
     if (pathname === '/api/webhook') {
@@ -489,6 +796,10 @@ const server = createServer(async (req, res) => {
     }
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       sendJson(res, 404, { error: 'Ruta de API no encontrada.' });
+      return;
+    }
+    if (pathname === '/robots.txt' || pathname === '/sitemap.xml') {
+      handleSeo(req, res, pathname);
       return;
     }
 

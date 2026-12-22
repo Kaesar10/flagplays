@@ -19,3 +19,18 @@ services:
         sync: false
       - key: BASE_URL
         sync: false
+      # Correo de compra (elegir un proveedor; ver .env.example)
+      - key: EMAIL_PROVIDER
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_REPLY_TO
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      # Alternativa a Brevo:
+      - key: RESEND_API_KEY
+        sync: false
+      # Analítica opcional (GA4); si está vacío no se carga analítica ni se muestra el aviso.
+      - key: GA_MEASUREMENT_ID
+        sync: false

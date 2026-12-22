@@ -1,7 +1,7 @@
 // English version of the legal documents. Same structure and same block order
 // as the Spanish source in legal-texts.js, so both languages stay in sync.
 
-export const LEGAL_UPDATED_EN = '16 December 2026';
+export const LEGAL_UPDATED_EN = '22 December 2026';
 
 // Same identity details as LEGAL_TITULAR in legal-texts.js.
 const T = {
@@ -33,28 +33,30 @@ export const LEGAL_DOCS_EN = [
       { t: 'h', text: '2. The application: your plays stay on your device' },
       {
         t: 'p',
-        text: 'The application does not create accounts and does not require registration. Plays, formations, routes, trees, folders and preferences are stored only on your device. There is no analytics, advertising or tracking identifier, and your content is not sent to our servers or to third parties. The Android version does not request Internet access and the desktop version blocks network traffic by design.',
+        text: 'The application does not create accounts and does not require registration. Plays, formations, routes, trees, folders and preferences are stored only on your device. The application does not include analytics, advertising or tracking identifiers, and your content is not sent to our servers or to third parties. The Android version does not request Internet access and the desktop version blocks network traffic by design.',
       },
       { t: 'h', text: '3. The online shop: what data we process' },
       {
         t: 'p',
-        text: 'When you buy a licence at ' + T.web + ' we process the email address associated with the payment, the Stripe session identifier, the amount, currency, payment status and date, and the technical data needed to serve the website (such as your IP address or request data in server logs). We do not receive or store your full card number or bank credentials: that data is entered on Stripe. If you accept immediate delivery, we record that acceptance and its date in the payment session.',
+        text: 'When you buy a licence at ' + T.web + ' we process the email address associated with the payment, the Stripe session identifier, the amount, currency, payment status and date, and the technical data needed to serve the website (such as your IP address or request data in server logs). We may use that email to send you the order confirmation and download link, and to recover your access if you lose it. We do not receive or store your full card number or bank credentials: that data is entered on Stripe. If you accept immediate delivery, we record that acceptance and its date in the payment session.',
       },
       { t: 'h', text: '4. Purposes and legal bases' },
       {
         t: 'ul',
         items: [
           'To manage the purchase, verify payment and give you access to the downloads: performance of the contract (Art. 6(1)(b) GDPR).',
+          'To send the order confirmation and download link, and to allow access recovery: performance of the contract (Art. 6(1)(b) GDPR).',
           'To handle incidents, refunds and data-rights requests: performance of the contract and compliance with legal obligations (Art. 6(1)(b) and 6(1)(c) GDPR).',
           'To keep invoices and transaction records: accounting and tax legal obligations (Art. 6(1)(c) GDPR).',
           'To keep the website secure and prevent fraud: legitimate interest (Art. 6(1)(f) GDPR).',
+          'To measure website usage with Google Analytics 4: consent (Art. 6(1)(a) GDPR), which you can withdraw at any time from “Cookie preferences”.',
           'We do not carry out marketing or profiling with your data.',
         ],
       },
       { t: 'h', text: '5. Providers and recipients' },
       {
         t: 'p',
-        text: 'We use Stripe Payments Europe, Ltd. to process payments and Render Services, Inc. as our hosting provider. Both process data on our behalf as processors, except for processing they carry out under their own legal obligations. We may also disclose data to public authorities, courts or law enforcement when there is a legal obligation to do so. Some of these providers may process data outside the European Economic Area with safeguards such as the European Commission’s standard contractual clauses or an equivalent protection framework.',
+        text: 'We use Stripe Payments Europe, Ltd. to process payments and Render Services, Inc. as our hosting provider. Both process data on our behalf as processors, except for processing they carry out under their own legal obligations. For purchase emails we may use Brevo (Sendinblue GmbH, Germany) or Resend (Plus Five Five, Inc., United States) as sending processors. If you accept analytics, Google Ireland Limited processes website usage data as a processor. We may also disclose data to public authorities, courts or law enforcement when there is a legal obligation to do so. Some of these providers may process data outside the European Economic Area with safeguards such as the European Commission’s standard contractual clauses or an equivalent protection framework.',
       },
       { t: 'h', text: '6. How long we keep it' },
       {
@@ -74,7 +76,7 @@ export const LEGAL_DOCS_EN = [
       { t: 'h', text: '9. Cookies' },
       {
         t: 'p',
-        text: 'This website does not use its own analytics, advertising or tracking cookies. Payment is completed on Stripe’s domain, which may use its own technical or anti-fraud cookies under its privacy policy. The installed application does not use cookies.',
+        text: 'The website uses its own technical storage to remember your privacy and interface preferences; it is not used to identify you. If you accept the cookie notice, we load Google Analytics 4 to measure visits and button usage; if you reject it, no analytics tool is loaded. You can change your choice at any time from “Cookie preferences” in the footer. Payment is completed on Stripe’s domain, which may use its own technical or anti-fraud cookies under its privacy policy. The installed application does not use cookies or analytics.',
       },
     ],
   },
@@ -109,7 +111,7 @@ export const LEGAL_DOCS_EN = [
         items: [
           'The FlagPlays licence costs EUR 29.00, in a single payment and without a subscription. The total amount and any applicable taxes are shown before you confirm payment.',
           'Payment is processed by the Stripe checkout. By confirming, you also accept the terms Stripe shows during checkout.',
-          'The purchase is formalised when Stripe confirms payment. We then take you to the page from which you can download the Windows and Android versions and the portable folder.',
+          'The purchase is formalised when Stripe confirms payment. We then take you to the page from which you can download the Windows and Android versions and the portable folder. We may also send the download link to the email address you used to pay, and you can recover it from the website by entering that email address.',
           'The licence does not renew automatically and does not generate recurring charges.',
         ],
       },

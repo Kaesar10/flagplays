@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recupera tus descargas — FlagPlays</title>
+  <meta name="description" content="Recupera el enlace de descarga de tu compra de FlagPlays.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0e1f14">
+  <link rel="icon" href="favicon.png" type="image/png" sizes="128x128">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="landing.css">
+  <style>
+    .recuperar {
+      max-width: 660px;
+      margin: 0 auto;
+      padding: 128px 24px 76px;
+      text-align: center;
+    }
+
+    .recuperar .kicker {
+      display: block;
+      margin: 0 0 14px;
+      color: var(--acento);
+      font-family: var(--display);
+      font-size: .8rem;
+      font-weight: 700;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+    }
+
+    .recuperar h1 {
+      margin: 0 0 18px;
+      color: var(--texto);
+      font-family: var(--display);
+      font-size: clamp(2.5rem, 6vw, 4rem);
+      font-weight: 800;
+      letter-spacing: .005em;
+      line-height: .95;
+      text-wrap: balance;
+    }
+
+    .recuperar > p:not(.kicker):not(.estado):not(.rec-ayuda) {
+      max-width: 560px;
+      margin: 0 auto;
+      color: var(--texto-tenue);
+      font-size: 1.02rem;
+      line-height: 1.65;
+    }
+
+    .recuperar form {
+      display: grid;
+      gap: 10px;
+      max-width: 500px;
+      margin: 28px auto 0;
+      padding: 22px;
+      border: 1px solid var(--borde);
+      border-radius: 18px;
+      background: rgba(158, 240, 26, .04);
+      text-align: left;
+    }
+
+    .recuperar label {
+      color: var(--texto);
+      font-size: .88rem;
+      font-weight: 600;
+    }
+
+    .recuperar input {
+      width: 100%;
+      padding: 14px 16px;
+      border: 1px solid var(--borde);
+      border-radius: 11px;
+      background: rgba(255, 255, 255, .035);
+      color: var(--texto);
+      font: inherit;
+    }
+
+    .recuperar input::placeholder {
+      color: var(--texto-tenue);
+      opacity: .7;
+    }
+
+    .recuperar input:focus-visible {
+      outline: 2px solid var(--acento);
+      outline-offset: 2px;
+    }
+
+    .recuperar button[type="submit"] {
+      width: 100%;
+      margin-top: 4px;
+      border: 0;
+      cursor: pointer;
+    }
+
+    .recuperar button[disabled] {
+      opacity: .55;
+      cursor: wait;
+    }
+
+    .recuperar .estado {
+      min-height: 1.5em;
+      max-width: 540px;
+      margin: 18px auto 0;
+      color: var(--texto-tenue);
+      font-size: .96rem;
+      line-height: 1.55;
+    }
+
+    .recuperar .estado.ok {
+      color: var(--acento);
+    }
+
+    .recuperar .estado.error {
+      color: #ffb9ad;
+    }
+
+    .recuperar .rec-ayuda {
+      margin: 26px 0 0;
+      color: var(--texto-tenue);
+      font-size: .9rem;
+    }
+
+    .recuperar .rec-ayuda a {
+      color: var(--acento);
+    }
+
+    @media (max-width: 640px) {
+      .recuperar {
+        padding: 108px 16px 56px;
+      }
+
+      .recuperar form {
+        padding: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="index.html" aria-label="FlagPlays · Inicio">
+      <img class="logo-icono" src="img/logo-flagplays-128.webp" alt="" width="128" height="128" decoding="async">
+      Flag<span>Plays</span>
+    </a>
+    <nav class="nav">
+      <a href="index.html#demo">Demo</a>
+      <a href="index.html#caracteristicas">Funciones</a>
+      <a href="index.html#precios">Precios</a>
+      <a href="index.html#faq">FAQ</a>
+    </nav>
+  </header>
+
+  <main id="contenido" class="recuperar">
+    <p class="kicker">Clientes de FlagPlays</p>
+    <h1>Recupera tus descargas</h1>
+    <p>Si ya compraste FlagPlays y has perdido el correo o el enlace de descarga, escribe la dirección con la que pagaste. Te enviaremos de nuevo el acceso a la página de descargas.</p>
+
+    <form id="form-recuperar" novalidate>
+      <label for="email-recuperar">Correo de compra</label>
+      <input id="email-recuperar" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="tu@correo.com">
+      <button class="btn btn-primario" type="submit" id="btn-recuperar">Reenviar acceso</button>
+    </form>
+    <p class="estado" id="estado-recuperar" role="status" aria-live="polite"></p>
+    <p class="rec-ayuda">¿No encuentras la compra? <a href="mailto:kaesar10@gmail.com">Escríbenos</a> o vuelve a <a href="index.html#precios">la página de compra</a>.</p>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-top">
+      <a class="logo footer-logo" href="index.html" aria-label="FlagPlays · Inicio">
+        <img class="logo-icono" src="img/logo-flagplays-128.webp" alt="" width="128" height="128" decoding="async">
+        Flag<span>Plays</span>
+      </a>
+      <nav class="footer-nav" aria-label="Secciones del pie">
+        <a href="index.html#demo">Demo</a>
+        <a href="index.html#caracteristicas">Funciones</a>
+        <a href="index.html#precios">Precios</a>
+        <a href="index.html#faq">FAQ</a>
+      </nav>
+    </div>
+    <p class="footer-lema">La pizarra táctica de flag football. Diseña, anima, imprime y comparte tus jugadas.</p>
+    <nav class="footer-legal" aria-label="Información legal">
+      <a href="../docs/terminos.html">Términos y condiciones</a>
+      <a href="../docs/privacidad.html">Privacidad</a>
+      <a href="../docs/aviso-legal.html">Aviso legal</a>
+      <a href="../docs/licencia.html">Licencia</a>
+    </nav>
+    <p class="footer-copy">© 2026 FlagPlays · <a href="mailto:kaesar10@gmail.com">kaesar10@gmail.com</a></p>
+  </footer>
+
+  <script>
+    (function () {
+      var form = document.getElementById('form-recuperar');
+      var input = document.getElementById('email-recuperar');
+      var boton = document.getElementById('btn-recuperar');
+      var estado = document.getElementById('estado-recuperar');
+      if (!form || !input || !boton || !estado) return;
+
+      form.addEventListener('submit', function (evento) {
+        evento.preventDefault();
+        if (!form.reportValidity()) return;
+        estado.className = 'estado';
+        estado.textContent = 'Enviando la solicitud…';
+        boton.disabled = true;
+        fetch('/api/recuperar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: input.value.trim() }),
+        })
+          .then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (d) {
+              return { ok: r.ok, datos: d };
+            });
+          })
+          .then(function (r) {
+            if (r.ok) {
+              estado.className = 'estado ok';
+              estado.textContent = (r.datos && r.datos.mensaje) || 'Si ese correo corresponde a una compra pagada, te hemos reenviado el acceso.';
+              form.reset();
+              return;
+            }
+            estado.className = 'estado error';
+            estado.textContent = (r.datos && r.datos.error) || 'No se pudo completar la recuperación. Inténtalo de nuevo en unos minutos.';
+          })
+          .catch(function () {
+            estado.className = 'estado error';
+            estado.textContent = 'No se pudo contactar con el servidor. Inténtalo de nuevo en unos segundos.';
+          })
+          .finally(function () { boton.disabled = false; });
+      });
+    })();
+  </script>
+</body>
+</html>

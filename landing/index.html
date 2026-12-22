@@ -11,6 +11,86 @@
   <link rel="canonical" href="https://flagplays.onrender.com/">
   <link rel="icon" href="favicon.png" type="image/png" sizes="128x128">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://flagplays.onrender.com/#app",
+        "name": "FlagPlays",
+        "url": "https://flagplays.onrender.com/",
+        "image": "https://flagplays.onrender.com/landing/img/logo-flagplays-512.webp",
+        "logo": "https://flagplays.onrender.com/landing/img/logo-flagplays-512.webp",
+        "description": "Pizarra táctica de flag football: diseña, anima y simula tus jugadas, crea muñequeras e imprime tu playbook.",
+        "applicationCategory": "SportsApplication",
+        "applicationSubCategory": "Flag football playbook and tactical board",
+        "operatingSystem": "Web, Windows, Android",
+        "inLanguage": "es",
+        "softwareVersion": "1.1.0",
+        "featureList": [
+          "Editor de jugadas de flag football",
+          "Rutas personalizables con color, grosor, motion y pase",
+          "Animación y simulación de jugadas",
+          "Árbol de rutas y exportación a PDF",
+          "Muñequeras personalizables, hojas de jugadas y tarjetas de bolsillo",
+          "Catálogo de más de 100 jugadas y libreta con carpetas",
+          "Apps para Windows y Android con funcionamiento sin conexión"
+        ],
+        "offers": {
+          "@type": "Offer",
+          "url": "https://flagplays.onrender.com/#precios",
+          "price": "29.00",
+          "priceCurrency": "EUR",
+          "availability": "https://schema.org/InStock"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "FlagPlays",
+          "url": "https://flagplays.onrender.com/",
+          "logo": "https://flagplays.onrender.com/landing/img/logo-flagplays-512.webp"
+        },
+        "sameAs": ["https://github.com/Kaesar10/flagplays"]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://flagplays.onrender.com/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "¿Necesito crear una cuenta?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. Las jugadas se guardan en tu dispositivo. Nada sale de tu equipo." }
+          },
+          {
+            "@type": "Question",
+            "name": "¿Funciona sin internet?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Sí. Las apps de Windows y Android son nativas y funcionan sin conexión. Exporta e importa tu libreta cuando quieras." }
+          },
+          {
+            "@type": "Question",
+            "name": "¿En qué dispositivos puedo usarla?",
+            "acceptedAnswer": { "@type": "Answer", "text": "En el navegador, como app instalable (PWA), en Windows y en Android." }
+          },
+          {
+            "@type": "Question",
+            "name": "¿Cómo recibo la app tras comprar?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Al terminar el pago, Stripe te devuelve a una página segura desde la que descargas Windows y Android. Guarda ese enlace: es tu acceso a las descargas." }
+          },
+          {
+            "@type": "Question",
+            "name": "¿Hay suscripción mensual?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. Es un pago único por licencia de por vida." }
+          },
+          {
+            "@type": "Question",
+            "name": "¿Puedo desistir de la compra?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Tienes 14 días naturales para desistir mientras no hayas iniciado la descarga. Al pagar marcas expresamente que solicitas el suministro inmediato y que, una vez iniciada la descarga, pierdes el derecho de desistimiento. La garantía legal por falta de conformidad no se ve afectada." }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
   <link rel="preload" href="fuentes/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fuentes/barlow-condensed-800-latin.woff2" as="font" type="font/woff2" crossorigin>
   <meta property="og:type" content="website">
@@ -410,7 +490,7 @@
       </details>
       <details class="reveal">
         <summary>¿Cómo recibo la app tras comprar?</summary>
-        <p>Al terminar el pago, Stripe te devuelve a una página segura desde la que descargas Windows y Android. Guarda ese enlace: es tu acceso a las descargas.</p>
+        <p>Al terminar el pago, Stripe te devuelve a una página segura desde la que descargas Windows y Android. Guarda ese enlace: es tu acceso a las descargas. <span data-si-correo hidden>También te enviamos el enlace de descarga al correo con el que pagaste. Si pierdes el correo o el enlace, puedes <a href="recuperar.html">recuperar el acceso desde la web</a> indicando tu correo de compra.</span></p>
       </details>
       <details class="reveal">
         <summary>¿Hay suscripción mensual?</summary>
@@ -442,6 +522,7 @@
       <a href="../docs/privacidad.html">Privacidad</a>
       <a href="../docs/aviso-legal.html">Aviso legal</a>
       <a href="../docs/licencia.html">Licencia</a>
+      <button type="button" class="footer-cookies" id="abrir-cookies" hidden>Preferencias de cookies</button>
     </nav>
     <div class="footer-creditos" id="creditos">
       <p><strong>Créditos de las fotografías:</strong> «Miho on an American football field», de <a href="https://www.flickr.com/photos/35034365374@N01/190766628" target="_blank" rel="noopener">nickgraywfu</a> (Flickr, <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a>); «Huntington Bank Stadium Aerial», de <a href="https://commons.wikimedia.org/wiki/File:Huntington_Bank_Stadium_Aerial.jpg" target="_blank" rel="noopener">Lectrician2</a> (Wikimedia Commons, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>); «Flag football champs crowned», de <a href="https://www.flickr.com/photos/usaghumphreys/5245049099" target="_blank" rel="noopener">USAG-Humphreys</a> (Flickr, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>). Imágenes redimensionadas, recortadas y con ajustes de color para la web.</p>
@@ -450,6 +531,19 @@
     <p class="footer-copy">© 2026 FlagPlays · <a href="mailto:kaesar10@gmail.com">kaesar10@gmail.com</a></p>
   </footer>
 
+  <div class="cookies" id="aviso-cookies" role="dialog" aria-labelledby="cookies-titulo" aria-describedby="cookies-texto" hidden>
+    <div class="cookies-copy">
+      <p class="cookies-kicker">Tu privacidad</p>
+      <h2 id="cookies-titulo">¿Nos dejas medir la web?</h2>
+      <p id="cookies-texto">Usamos analítica solo si la aceptas, para saber qué páginas y botones funcionan. Si la rechazas, no se carga ninguna herramienta de terceros. <a href="../docs/privacidad.html">Más información</a>.</p>
+    </div>
+    <div class="cookies-acciones">
+      <button type="button" class="btn btn-secundario" data-cookies="rechazar">Rechazar</button>
+      <button type="button" class="btn btn-primario" data-cookies="aceptar">Aceptar analítica</button>
+    </div>
+  </div>
+
   <script src="landing.js"></script>
+  <script src="analitica.js" defer></script>
 </body>
 </html>

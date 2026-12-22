@@ -44,15 +44,30 @@ Servicio web Node **sin dependencias** (`npm install` no hace nada). El servidor
    la única forma de descargar: `/dist/...` responde 404 y los binarios están fuera del servidor
    estático. La firma es un HMAC por sesión + archivo; manipular la URL da 403.
 5. `POST /api/webhook` (endpoint de Stripe, evento `checkout.session.completed`) exige firma
-   `stripe-signature` válida con `STRIPE_WEBHOOK_SECRET` (tolerancia de 5 min), y registra el pago
-   en consola y en `pagos.log`. Sin firma válida o sin secreto responde 400 y no registra nada.
-   **La entrega no depende del webhook**: es un registro del pago.
-6. Los ficheros ocultos (`/.env`, `/.git/...`) y `*.log` no se sirven nunca.
+   `stripe-signature` válida con `STRIPE_WEBHOOK_SECRET` (tolerancia de 5 min). Sin firma válida o
+   sin secreto responde 400 y no registra nada. Para compras FlagPlays pagadas:
+   - registra el pago en consola y, si `PAGOS_LOG` no es `0`, en `pagos.log` (copia local
+     best-effort; en Render free es efímera);
+   - envía el correo de compra (plantilla HTML + texto) con el enlace a la página de gracias y las
+     tres descargas firmadas. Si el proveedor falla responde 500 para que Stripe reintente;
+   - guarda en la propia sesión de Stripe `metadata.email_compra=enviado`, la fecha, el proveedor
+     y el id del mensaje. Así un reintento no duplica el correo y el estado sobrevive a reinicios.
+   **La entrega de descargas no depende del webhook**: la página de gracias verifica el pago
+   directamente contra Stripe y, si hace falta, también dispara el correo en segundo plano.
+6. **Pedidos persistentes**: la fuente de verdad son las Checkout Sessions de Stripe (importe,
+   email, fecha, consentimiento, estado y metadata de entrega). `pagos.log` no es duradero en
+   Render free y no se usa como registro contable. `node tools/exportar-ventas.mjs ventas.csv`
+   exporta a CSV las ventas pagadas de FlagPlays desde Stripe (admite fechas `YYYY-MM-DD`).
+7. **Recuperación de acceso**: `landing/recuperar.html` pide el correo de compra y llama a
+   `POST /api/recuperar`. El servidor busca en Stripe la compra pagada más reciente de ese correo
+   y reenvía el correo de descargas. La respuesta es genérica para no revelar si un correo compró;
+   hay límite de intentos por IP/correo y solo funciona con el proveedor de correo configurado.
+8. Los ficheros ocultos (`/.env`, `/.git/...`) y `*.log` no se sirven nunca.
 
-Si un cliente pierde su pestaña de descarga, puedes volver a darle acceso buscando su sesión
-`cs_live_...` en Stripe y abriendo:
-`https://flagplays.onrender.com/landing/gracias.html?session_id=cs_live_...`
-No se envía ningún correo automático (el flujo actual es pago → página de gracias).
+Si un cliente pierde su pestaña de descarga, puede usar **Recupera tus descargas** en la web con su
+correo de compra. También puedes volver a darle acceso buscando su sesión `cs_live_...` en Stripe y
+abriendo: `https://flagplays.onrender.com/landing/gracias.html?session_id=cs_live_...`
+El correo de compra se envía automáticamente si está configurado el proveedor (ver más abajo).
 
 ## Textos legales y consentimiento de compra
 
@@ -138,6 +153,94 @@ pruebas locales apunten a un Stripe falso.
 - Para cambiar de dominio: actualiza `BASE_URL` en Render y crea un webhook nuevo (o actualiza su
   URL) en Stripe; el `whsec_` del endpoint nuevo va a `STRIPE_WEBHOOK_SECRET`.
 
+## Correo transaccional (entrega de la compra)
+
+El código soporta **Brevo** y **Resend** por HTTP, sin dependencias. Variables:
+
+| Variable | Qué es |
+|---|---|
+| `EMAIL_PROVIDER` | `brevo` o `resend`. Si se omite y solo hay una clave, se deduce |
+| `EMAIL_FROM` | Remitente verificado en el proveedor, p. ej. `FlagPlays <hola@tudominio.com>` |
+| `EMAIL_REPLY_TO` | Dirección de respuesta; por defecto la del remitente (recomendado `kaesar10@gmail.com`) |
+| `BREVO_API_KEY` / `RESEND_API_KEY` | Clave del proveedor elegido (solo una) |
+
+El webhook manda el correo cuando el pago está `paid`; si el proveedor falla responde 500 para que
+Stripe reintente. La marca `metadata.email_compra` en la Checkout Session evita duplicados.
+La página de gracias también lanza el envío en segundo plano si el webhook no ha llegado.
+También se ha añadido `GET /api/health` (sin secretos) para monitorización: indica si Stripe,
+webhook y correo están configurados.
+
+**Pruebas:** `node tests/comercio-email.mjs` usa Stripe y Brevo falsos: comprueba plantilla,
+envío, duplicados, fallo + reintento, recuperación, banderas fiscales y `/api/config`.
+
+## SEO, analítica y consentimiento
+
+- `GET /robots.txt` y `GET /sitemap.xml` son dinámicos y usan `BASE_URL` (no hay que editar el
+  dominio en ellos). Incluyen solo la portada y las páginas legales; excluyen API, gracias y
+  recuperación.
+- `landing/index.html` lleva JSON-LD (`SoftwareApplication` con oferta 29 EUR y `FAQPage`).
+  **Las URLs del JSON-LD y las etiquetas canonical/OG son absolutas y apuntan a
+  `https://flagplays.onrender.com`**: al cambiar de dominio hay que actualizarlas.
+- `landing/analitica.js` solo carga **Google Analytics 4** si existe `GA_MEASUREMENT_ID` (se
+  consulta en `/api/config`) **y** la persona acepta en el aviso de cookies. Antes de aceptar no se
+  inserta ningún script de terceros; se respetan `Do Not Track` y `Global Privacy Control`.
+  La elección se guarda en `localStorage` y se puede cambiar desde «Preferencias de cookies».
+  El evento `begin_checkout` se envía al pulsar «Comprar» solo si GA está aceptado.
+  Sin `GA_MEASUREMENT_ID` el aviso y el enlace no aparecen y no se mide nada.
+- La política de privacidad (ES/EN) ya describe analítica opcional, correo y proveedores.
+  Si se cambia de proveedor de correo, revisar el apartado 5 de la política.
+
+## Fiscalidad, IVA y facturación
+
+**No se ha activado nada fiscalmente**: requiere decisión del asesor. Estado comprobado en Stripe:
+
+- Stripe Tax: `status: pending`, sin registros de impuestos (`tax/registrations` vacío).
+- Precio actual `29,00 EUR`: `tax_behavior: unspecified`, `automatic_tax` desactivado.
+- El checkout todavía no recoge NIF ni dirección de facturación ni crea facturas.
+
+El código ya tiene banderas **apagadas por defecto** para cuando el asesor lo confirme:
+
+| Variable | Efecto |
+|---|---|
+| `CHECKOUT_AUTOMATIC_TAX=1` | `automatic_tax[enabled]=true`, dirección obligatoria, `tax_id_collection` y cliente Stripe |
+| `CHECKOUT_INVOICE=1` | `invoice_creation[enabled]=true` con descripción «Licencia FlagPlays» |
+
+Antes de activarlas: decidir si 29 € es **IVA incluido**; crear en Stripe un precio con
+`tax_behavior=inclusive` si procede (el actual es `unspecified`); configurar la dirección fiscal y
+las registraciones de Stripe Tax (España/OSS); probar en modo test con distintas direcciones; y
+revisar los términos («El importe total y los impuestos aplicables…») y la factura. No activar en
+live sin esa revisión.
+
+## Dominio propio (pendiente de decisión)
+
+El sitio funciona en `flagplays.onrender.com`, pero un dominio propio mejora confianza y anuncios.
+Candidatos a comprobar (DNS sin NS en el momento de revisarlo; no garantiza disponibilidad):
+`flagplays.es`, `flagplays.app`, `flagplays.io`.
+
+Al elegir dominio:
+1. Comprarlo y añadirlo en Render como Custom Domain del servicio `flagplays`.
+2. Actualizar `BASE_URL` en Render Environment a `https://tdominio`.
+3. Actualizar las URLs absolutas de `landing/index.html` (canonical, Open Graph, Twitter, JSON-LD)
+   y `T.web` en `src/legal-texts.js` y `src/legal-texts-en.js`; regenerar docs legales.
+4. En Stripe, actualizar el endpoint del webhook a `https://tdominio/api/webhook` y su secreto en
+   `STRIPE_WEBHOOK_SECRET` (o crear uno nuevo). `success_url`/`cancel_url` ya usan `BASE_URL`.
+5. Verificar el remitente/dominio en el proveedor de correo (Brevo o Resend) y actualizar
+   `EMAIL_FROM`.
+6. Revisar tests y `DEPLOY.md` que contienen `onrender.com`; después `npm test` y deploy.
+
+## Pendientes que requieren tu cuenta o decisión
+
+- Poner las variables de correo reales y probar un envío (el buzón de prueba puede ser tu Gmail).
+  Hasta entonces el webhook no envía correos y `/api/recuperar` responde 503.
+- Poner `GA_MEASUREMENT_ID` de GA4 si quieres activar ya la analítica.
+- Decidir IVA/factura con el asesor y configurar Stripe Tax; después activar las banderas.
+- Comprar dominio y verificar remitente/dominio.
+- Hacer la compra real de 29 € y devolverla; es la prueba de extremo a extremo que falta.
+- Google Play: icono en revisión; gráfico de funciones/capturas con logo antiguo y ficha aún en
+  prueba cerrada. Para vender desde Play hay que publicar en producción y actualizar esos recursos.
+- Render Free duerme; para tráfico constante, cambiar a plan de pago (decisión de coste).
+- Prueba social/vídeo demo: no se inventan testimonios; pendiente de primeros clientes reales.
+
 ## Comprobaciones hechas contra producción
 
 - `GET /landing/` → 200 con la versión actual (FAQ y enlaces legales nuevos).
@@ -152,12 +255,14 @@ pruebas locales apunten a un Stripe falso.
 ## Pruebas locales
 
 ```bash
-npm test                                   # 29 ficheros, todos en verde (incluye tests/landing.mjs)
+npm test                                   # 34 ficheros, todos en verde (incluye comercio-email y seo)
 node qa/flagplays-pago-qa.mjs              # arranque, webhook, etc.
 node qa/flagplays-entrega-qa.mjs           # 36 comprobaciones con un Stripe FALSO: pagada/impagada,
                                            # firma, descargas reales, casillas, /.env, /dist, success_url...
 node tests/legal.mjs                       # 198 comprobaciones de textos legales publicados ES/EN
-node tests/landing.mjs                     # 47 comprobaciones de estructura/assets/créditos/logo
+node tests/landing.mjs                     # 61 comprobaciones de estructura/assets/créditos/logo/cookies
+node tests/comercio-email.mjs              # 37: email, recuperación, reintentos y banderas fiscales
+node tests/seo.mjs                         # 28: robots, sitemap, JSON-LD y recuperación
 ```
 
 `qa/flagplays-entrega-qa.mjs` no toca Stripe real: usa `STRIPE_API_BASE` para apuntar a un Stripe

@@ -183,6 +183,16 @@
       color: var(--texto);
     }
 
+    .rec-enlace {
+      margin: 16px 0 0;
+      color: var(--texto-tenue);
+      font-size: .92rem;
+    }
+
+    .rec-enlace a {
+      color: var(--acento);
+    }
+
     @media (prefers-reduced-motion: no-preference) {
       @keyframes sello-entra {
         from { opacity: 0; transform: scale(.82); }
@@ -315,6 +325,7 @@
     <p>
       <a class="btn btn-secundario" href="index.html">Volver a la web</a>
     </p>
+    <p class="rec-enlace">¿Perdiste el correo de compra? <a href="recuperar.html">Recupera tus descargas</a>.</p>
   </main>
 
   <footer class="footer">
@@ -400,7 +411,7 @@
         pasos.hidden = true;
         selloOk.hidden = true;
         selloError.hidden = false;
-        caja.innerHTML = 'Si acabas de pagar y no ves tus descargas, vuelve a abrir el enlace de confirmación que te mostró Stripe o escríbenos a <a href="mailto:kaesar10@gmail.com">kaesar10@gmail.com</a>. ' +
+        caja.innerHTML = 'Si acabas de pagar y no ves tus descargas, vuelve a abrir el enlace de confirmación que te mostró Stripe o <a href="recuperar.html">recupera tu acceso por correo</a>. También puedes escribirnos a <a href="mailto:kaesar10@gmail.com">kaesar10@gmail.com</a>. ' +
           '<a href="index.html#precios">Volver a la página de compra</a>.';
       }
 
@@ -417,6 +428,9 @@
         intro.textContent = 'Tu compra se ha completado correctamente. Ya puedes descargar FlagPlays para Windows ' +
           'o para Android. La licencia es de por vida: no hay suscripción ni cuota mensual. ' +
           'Has solicitado el suministro inmediato: una vez iniciada la descarga, pierdes el derecho de desistimiento de 14 días naturales.';
+        if (datos.emailConfigurado) {
+          intro.textContent += ' También te enviaremos el enlace de descarga al correo que usaste en el pago; si no llega en unos minutos, mira en spam o recupera el acceso desde esta página.';
+        }
         caja.hidden = true;
         descargas.hidden = false;
         pasos.hidden = false;
